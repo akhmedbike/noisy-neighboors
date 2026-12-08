@@ -18,7 +18,9 @@ import android.util.Range
 import android.util.Size
 import android.view.Surface
 import com.nightwatch.noise.core.CameraFacing
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 open class CameraUnavailableException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -143,28 +145,41 @@ class CameraSource(
 
     @Volatile
     private var closed = false
+    private var opening = false
+    private val openSettled = CountDownLatch(1)
     private var consecutiveFailures = 0
     private var configuredNanos = 0L
     private var lastFrameNanos = 0L
 
+    @Synchronized
     fun start(surface: Surface) {
         targetSurface = surface
         try {
             val manager = context.getSystemService(CameraManager::class.java)
                 ?: throw CameraUnavailableException("CameraManager недоступен")
+            opening = true
             manager.openCamera(plan.cameraId, stateCallback, handler)
         } catch (t: Throwable) {
+            opening = false
+            openSettled.countDown()
             fail(t)
         }
     }
 
     fun stop() {
-        closed = true
-        handler.removeCallbacksAndMessages(null) // в том числе сторож — камера больше не наша
-        runCatching { session?.stopRepeating() }
-        runCatching { session?.close() }
-        runCatching { device?.close() }
-        thread.quitSafely()
+        val pending = synchronized(this) {
+            closed = true
+            if (!opening) {
+                handler.removeCallbacksAndMessages(null)
+                runCatching { session?.stopRepeating() }
+                runCatching { session?.close() }
+                runCatching { device?.close() }
+                thread.quitSafely()
+            }
+            opening
+        }
+        // Если превью закрыли сразу после открытия, callback должен успеть вернуть камеру системе.
+        if (pending) openSettled.await(2, TimeUnit.SECONDS)
     }
 
     private fun fail(t: Throwable) {
@@ -176,23 +191,34 @@ class CameraSource(
 
     private val stateCallback = object : CameraDevice.StateCallback() {
         override fun onOpened(camera: CameraDevice) {
-            if (closed) {
-                camera.close()
-                return
+            synchronized(this@CameraSource) {
+                opening = false
+                if (closed) {
+                    camera.close()
+                    thread.quitSafely()
+                } else {
+                    device = camera
+                    createSession(camera)
+                }
+                openSettled.countDown()
             }
-            device = camera
-            createSession(camera)
         }
 
         override fun onDisconnected(camera: CameraDevice) {
-            camera.close()
-            fail(CameraUnavailableException("Камера отключилась системами устройства"))
+            handleDeviceFailure(camera, CameraUnavailableException("Камера отключилась системами устройства"))
         }
 
         override fun onError(camera: CameraDevice, error: Int) {
-            camera.close()
-            fail(CameraUnavailableException("Ошибка камеры (код $error)"))
+            handleDeviceFailure(camera, CameraUnavailableException("Ошибка камеры (код $error)"))
         }
+    }
+
+    @Synchronized
+    private fun handleDeviceFailure(camera: CameraDevice, error: Throwable) {
+        opening = false
+        camera.close()
+        if (closed) thread.quitSafely() else fail(error)
+        openSettled.countDown()
     }
 
     private fun createSession(camera: CameraDevice) {

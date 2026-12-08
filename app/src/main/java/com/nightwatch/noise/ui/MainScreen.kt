@@ -1,5 +1,9 @@
 package com.nightwatch.noise.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,9 +47,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -59,9 +66,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nightwatch.noise.core.BatteryState
 import com.nightwatch.noise.core.NtfyState
+import com.nightwatch.noise.core.RecordMode
 import com.nightwatch.noise.core.ServicePhase
 import com.nightwatch.noise.core.StorageUsage
 import com.nightwatch.noise.ui.theme.Accent
@@ -92,10 +103,21 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () 
     val batteryOptimized by vm.batteryOptimized.collectAsStateWithLifecycle()
     val audioSource by vm.audioSource.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
-    val activity = LocalContext.current.findActivity()
+    val context = LocalContext.current
+    val activity = context.findActivity()
 
     val recording = phase == ServicePhase.RECORDING
     val busy = phase == ServicePhase.STARTING || phase == ServicePhase.STOPPING
+    val canPreview = settings.recordMode == RecordMode.VIDEO_AUDIO && !busy && !recording && !pending && retryAt == null
+    var showPreview by remember { mutableStateOf(false) }
+    var previewDenied by remember { mutableStateOf(false) }
+    val previewPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        showPreview = granted
+        previewDenied = !granted
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { showPreview = false }
+    LaunchedEffect(canPreview) { if (!canPreview) showPreview = false }
+    if (showPreview && canPreview) CameraFramingDialog(settings) { showPreview = false }
 
     Column(
         modifier = Modifier
@@ -174,6 +196,20 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () 
                 },
                 fontWeight = FontWeight.SemiBold,
             )
+        }
+        if (canPreview) {
+            OutlinedButton(
+                onClick = {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        previewDenied = false
+                        showPreview = true
+                    } else {
+                        previewPermission.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Превью камеры") }
+            if (previewDenied) Text("Разрешите NightWatch доступ к камере в настройках Android.")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onBlackScreen, modifier = Modifier.weight(1f)) {

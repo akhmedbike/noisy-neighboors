@@ -587,6 +587,7 @@ class RecordService : Service() {
             return
         }
         if (engine != null) return
+        graph.cameraFraming.releaseCamera()
         val settings = graph.settings.state.value
         val canUseVideo = settings.recordMode != RecordMode.VIDEO_AUDIO || hasRecordingPermissions(settings)
         if (!canUseVideo) hub.lastError.value = "Нет разрешения на камеру — ведётся только звук"

@@ -49,7 +49,7 @@ class GlVideoRenderer(
     private var eglDisplay: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var eglContext: EGLContext = EGL14.EGL_NO_CONTEXT
     private var eglConfig: EGLConfig? = null
-    private var encoderSurface: EGLSurface = EGL14.EGL_NO_SURFACE
+    private var outputSurface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var encoderInputSurface: Surface? = null
     private var cameraTexture: SurfaceTexture? = null
     private var cameraSurface: Surface? = null
@@ -82,31 +82,38 @@ class GlVideoRenderer(
             videoEncoder = encoder
             val inputSurface = encoder.createInputSurface()
             encoderInputSurface = inputSurface
-            encoderSurface = EGL14.eglCreateWindowSurface(eglDisplay, eglConfig, inputSurface, intArrayOf(EGL14.EGL_NONE), 0)
-            check(encoderSurface != EGL14.EGL_NO_SURFACE) {
-                "eglCreateWindowSurface failed: 0x${Integer.toHexString(EGL14.eglGetError())}"
-            }
-            check(EGL14.eglMakeCurrent(eglDisplay, encoderSurface, encoderSurface, eglContext)) {
-                "eglMakeCurrent failed: 0x${Integer.toHexString(EGL14.eglGetError())}"
-            }
-            GLES20.glViewport(0, 0, width, height)
-
-            val ids = IntArray(1)
-            GLES20.glGenTextures(1, ids, 0)
-            cameraTextureId = ids[0]
-            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTextureId)
-            setTextureParams(GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
-            cameraTexture = SurfaceTexture(false).also { it.attachToGLContext(cameraTextureId) }
-            cameraProgram = GlProgram(VERTEX_SHADER, FRAGMENT_SHADER_EXTERNAL)
-            overlayProgram = GlProgram(VERTEX_SHADER, FRAGMENT_SHADER_TEXTURE)
-            overlay.initGl()
+            attachOutput(inputSurface)
         }
+    }
+
+    /** Использует экран как единственную цель, без энкодера. Surface принадлежит экрану. */
+    fun attachPreview(surface: Surface) = runOnGl { attachOutput(surface) }
+
+    private fun attachOutput(surface: Surface) {
+        outputSurface = EGL14.eglCreateWindowSurface(eglDisplay, eglConfig, surface, intArrayOf(EGL14.EGL_NONE), 0)
+        check(outputSurface != EGL14.EGL_NO_SURFACE) {
+            "eglCreateWindowSurface failed: 0x${Integer.toHexString(EGL14.eglGetError())}"
+        }
+        check(EGL14.eglMakeCurrent(eglDisplay, outputSurface, outputSurface, eglContext)) {
+            "eglMakeCurrent failed: 0x${Integer.toHexString(EGL14.eglGetError())}"
+        }
+        GLES20.glViewport(0, 0, width, height)
+
+        val ids = IntArray(1)
+        GLES20.glGenTextures(1, ids, 0)
+        cameraTextureId = ids[0]
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTextureId)
+        setTextureParams(GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
+        cameraTexture = SurfaceTexture(false).also { it.attachToGLContext(cameraTextureId) }
+        cameraProgram = GlProgram(VERTEX_SHADER, FRAGMENT_SHADER_EXTERNAL)
+        overlayProgram = GlProgram(VERTEX_SHADER, FRAGMENT_SHADER_TEXTURE)
+        overlay.initGl()
     }
 
     /** Поверхность, которую камера получает как цель захвата. */
     fun createCameraSurface(streamWidth: Int, streamHeight: Int): Surface {
         return runOnGl {
-            val texture = checkNotNull(cameraTexture) { "attachEncoder must be called first" }
+            val texture = checkNotNull(cameraTexture) { "Attach the encoder or preview output first" }
             texture.setDefaultBufferSize(streamWidth, streamHeight)
             Surface(texture).also { cameraSurface = it }
         }
@@ -246,8 +253,10 @@ class GlVideoRenderer(
             drawFrame()
             // Без явной метки энкодер ставит кадру время swap — и видео отставало бы от звука на задержку
             // конвейера камеры. Берём момент срабатывания сенсора на шкале звука (обе шкалы — System.nanoTime())
-            EGLExt.eglPresentationTimeANDROID(eglDisplay, encoderSurface, (captureNanos(texture) - audioStartNanos).coerceAtLeast(0L))
-            if (!EGL14.eglSwapBuffers(eglDisplay, encoderSurface)) {
+            if (videoEncoder != null) {
+                EGLExt.eglPresentationTimeANDROID(eglDisplay, outputSurface, (captureNanos(texture) - audioStartNanos).coerceAtLeast(0L))
+            }
+            if (!EGL14.eglSwapBuffers(eglDisplay, outputSurface)) {
                 throw IllegalStateException("eglSwapBuffers failed: 0x${Integer.toHexString(EGL14.eglGetError())}")
             }
         } catch (t: Throwable) {
@@ -320,7 +329,7 @@ class GlVideoRenderer(
         runCatching { overlayProgram?.delete() }
         runCatching { overlay.releaseGl() }
         EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-        if (encoderSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(eglDisplay, encoderSurface)
+        if (outputSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(eglDisplay, outputSurface)
         runCatching { encoderInputSurface?.release() }
         encoderInputSurface = null
         if (eglContext != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(eglDisplay, eglContext)

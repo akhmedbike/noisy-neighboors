@@ -9,6 +9,7 @@ import com.nightwatch.noise.core.AppSettings
 import com.nightwatch.noise.core.RecordingsDatabase
 import com.nightwatch.noise.core.RecordingStore
 import com.nightwatch.noise.ntfy.NtfyNotifier
+import com.nightwatch.noise.recorder.CameraFraming
 import com.nightwatch.noise.server.WebAuth
 import com.nightwatch.noise.service.Notifications
 import com.nightwatch.noise.storage.CircularStorageManager
@@ -43,6 +44,7 @@ class Graph(private val app: Application) {
     val settings: AppSettings by lazy { AppSettings(app) }
     val auth: WebAuth by lazy { WebAuth { settings.state.value.serverPin.trim() } }
     val notifier: NtfyNotifier by lazy { NtfyNotifier(hub, appScope) }
+    val cameraFraming: CameraFraming by lazy { CameraFraming(app, hub, ioExecutor) }
 
     private val database: RecordingStore by lazy { RecordingsDatabase(app) }
 
