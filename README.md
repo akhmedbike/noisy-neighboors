@@ -21,6 +21,10 @@ NightWatch превращает запасной Android-телефон в но�
 
 Начиная с NightWatch 1.0.2, ntfy показывает заголовок **«NightWatch: мало места для записей»** и свободный объём обычным текстом. После обновления повторите проверку из шага 4. [Формат сообщений ntfy](https://docs.ntfy.sh/publish/#publish-as-json)
 
+При ошибке **401** проверьте, что токен действующий и создан на том сервере ntfy, который указан в NightWatch. В версии 1.0.3 поле принимает сам токен и строку с префиксом `Bearer`. При **403** проверьте право аккаунта на публикацию в топик. [Создание токена ntfy](https://docs.ntfy.sh/publish/#access-tokens)
+
+Чтобы настроить кадр, откройте **Превью камеры** на главном экране в режиме «Видео + звук». Закройте превью и нажмите **Начать запись**.
+
 Архив циклический. Когда он превышает заданный лимит или на накопителе остаётся меньше 512 МБ, NightWatch удаляет самые старые незащищённые сегменты. Если запись важна, скачайте её или отметьте звёздочкой в веб-архиве.
 
 ### Тишина и планы на обновление
@@ -47,6 +51,10 @@ I spent a long time trying to reason with neighbors who liked making noise at ni
 Both phones need to reach the ntfy server. With `ntfy.sh`, they can be on different networks. The same switch enables noise alerts, but their schedule has no effect on the storage alert. When free storage on the recorder drops to **2 GB or less**, NightWatch sends a text notification. The recordings stay on the recording phone and are available in its web archive.
 
 Starting with NightWatch 1.0.2, ntfy displays the title **“NightWatch: мало места для записей”** (“NightWatch: recording storage is low”) and the remaining space as readable text. After updating, repeat the check in step 4. [ntfy message format](https://docs.ntfy.sh/publish/#publish-as-json)
+
+For **401**, check that the token is valid and was issued by the same ntfy server you entered in NightWatch. Version 1.0.3 accepts a bare token or a pasted `Bearer` value. For **403**, check that the account can publish to the topic. [Creating an ntfy access token](https://docs.ntfy.sh/publish/#access-tokens)
+
+To frame the shot, open **Camera preview** (`Превью камеры`) on the main screen in video-and-audio mode. Close the preview and tap **Start recording** (`Начать запись`).
 
 The archive rotates automatically. If it grows beyond the configured limit or the device has less than 512 MB free, NightWatch deletes the oldest unprotected segments first. Download anything you want to keep or mark it with a star in the web archive.
 
