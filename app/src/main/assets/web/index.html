@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>NightWatch — архив записей</title>
+<style>
+  :root {
+    --bg: #000; --card: #111; --card2: #1a1a1a; --line: #262626;
+    --text: #e8e8e8; --dim: #9a9a9a; --accent: #ffb300; --ok: #69f0ae; --alert: #ff5252;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input { font: inherit; }
+  button { cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); color: var(--text); padding: 10px 14px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #1a1200; font-weight: 600; }
+  button.danger { background: #2c1010; border-color: #5a2020; color: var(--alert); font-weight: 600; }
+  button.ghost { background: transparent; }
+  input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: #000; color: var(--text); font-size: 22px; letter-spacing: .3em; text-align: center; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 18px; margin: 0; }
+  h3 { font-size: 13px; margin: 0 0 8px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+  a { color: var(--accent); text-decoration: none; }
+  .hidden { display: none !important; }
+  .dim { color: var(--dim); }
+  .mono { font-family: var(--mono); }
+  .loud { color: var(--alert); }
+  .error { color: var(--alert); min-height: 1.2em; margin: 8px 0 0; }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; background: rgba(0,0,0,.92); backdrop-filter: blur(8px); z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: inline-grid; place-items: center; color: #1a1200; font-weight: 800; }
+  #subtitle { margin: 0; color: var(--dim); font-size: 12px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row.split { justify-content: space-between; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #555; flex: none; }
+  .dot.rec { background: var(--alert); animation: blink 1.4s ease-in-out infinite; }
+  .dot.busy { background: var(--accent); animation: blink .8s ease-in-out infinite; }
+  .dot.blocked { background: var(--alert); }
+  @keyframes blink { 50% { opacity: .25; } }
+  .bar { position: relative; height: 8px; border-radius: 4px; background: #1e1e1e; margin: 12px 0 6px; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--ok); border-radius: 4px; transition: width .12s linear; }
+  .bar i.loud { background: var(--alert); }
+  .bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
+  .big { font-size: 30px; font-weight: 600; }
+  .chip { font-size: 12px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--dim); }
+  .btns { display: flex; gap: 10px; margin-top: 14px; }
+  .btns button { flex: 1; }
+  canvas#spark { width: 100%; height: 56px; display: block; margin-top: 8px; }
+  .kv { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+  .kv li { display: flex; justify-content: space-between; gap: 12px; }
+  .kv span { color: var(--dim); }
+  .notice { border: 1px solid #4a1c1c; color: var(--alert); padding: 10px 12px; border-radius: 10px; margin: 0; font-size: 13px; white-space: pre-wrap; }
+  #login { max-width: 360px; margin: 12vh auto 0; display: grid; gap: 12px; }
+  #login p { margin: 0; color: var(--dim); }
+  .item { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .item:first-child { border-top: 0; }
+  .name { font-family: var(--mono); font-size: 14px; word-break: break-all; }
+  .meta { color: var(--dim); font-size: 13px; margin-top: 2px; }
+  .itemActions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .iconBtn { padding: 8px 11px; }
+  .iconBtn.on { color: var(--accent); border-color: var(--accent); }
+  .iconBtn.danger { color: var(--alert); }
+  .badge { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: #2c1010; border: 1px solid #5a2020; color: var(--alert); }
+  .badge.quiet, .badge.writing { background: #151515; border-color: var(--line); color: var(--dim); }
+  .badge.writing { animation: blink 1.4s ease-in-out infinite; }
+  .events { grid-column: 1 / -1; overflow-x: auto; }
+  table.evs { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.evs th { text-align: left; color: var(--dim); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  table.evs td { padding: 6px 8px; border-bottom: 1px solid #161616; white-space: nowrap; }
+  .empty { padding: 20px 0; }
+  .more { padding: 14px 0 4px; text-align: center; border-top: 1px solid var(--line); }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.88); display: grid; place-items: center; padding: 16px; z-index: 20; }
+  .sheet { width: min(880px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+  .sheet video { width: 100%; max-height: 70vh; background: #000; border-radius: 10px; margin-top: 10px; display: block; }
+  .sheet video.audio { max-height: 54px; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222; border: 1px solid var(--line); color: var(--text); padding: 10px 16px; border-radius: 10px; z-index: 30; max-width: 90vw; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo">●</span>
+    <div>
+      <h1>NightWatch</h1>
+      <p id="subtitle">архив записей</p>
+    </div>
+  </div>
+  <button id="logoutBtn" class="ghost hidden">Выйти</button>
+</header>
+
+<main>
+  <form id="login" class="card hidden">
+    <h2>Введите PIN</h2>
+    <p>Архив защищён PIN-кодом из настроек приложения на телефоне.</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" autofocus>
+    <button type="submit" class="primary">Войти</button>
+    <p id="loginError" class="error"></p>
+  </form>
+
+  <div id="app" class="hidden">
+    <section class="grid">
+      <div class="card">
+        <div class="row"><span id="recDot" class="dot"></span><strong id="recTitle">—</strong></div>
+        <div id="recFile" class="mono dim" style="margin-top:6px">—</div>
+        <div class="bar"><i id="segBar"></i></div>
+        <div class="row split" style="font-size:13px">
+          <span id="segInfo" class="dim">—</span>
+          <span id="modeChip" class="chip">—</span>
+        </div>
+        <div class="btns">
+          <button id="startBtn" class="primary">▶ Начать запись</button>
+          <button id="stopBtn" class="danger" disabled>■ Остановить</button>
+        </div>
+        <p id="blockedNotice" class="notice hidden" style="margin-top:12px"></p>
+      </div>
+
+      <div class="card">
+        <h3>Уровень шума</h3>
+        <div class="big mono" id="noise">—</div>
+        <div class="bar"><i id="noiseBar"></i><b id="thrMark"></b></div>
+        <canvas id="spark" height="56"></canvas>
+        <div class="dim" id="thrText" style="font-size:13px">—</div>
+      </div>
+
+      <div class="card">
+        <h3>Телефон</h3>
+        <ul class="kv">
+          <li><span>Батарея</span><b id="battery">—</b></li>
+          <li><span>Архив</span><b id="archive">—</b></li>
+          <li><span>Свободно</span><b id="free">—</b></li>
+          <li><span>ntfy</span><b id="ntfy">—</b></li>
+        </ul>
+        <button id="testBtn" class="ghost" style="width:100%">Отправить тестовый push в ntfy</button>
+      </div>
+    </section>
+
+    <p id="errorBox" class="notice hidden"></p>
+
+    <section class="card">
+      <div class="row split">
+        <h2>Записи <span id="count" class="dim"></span></h2>
+        <button id="refreshBtn" class="ghost">Обновить</button>
+      </div>
+      <div id="list"></div>
+    </section>
+  </div>
+</main>
+
+<div id="player" class="modal hidden">
+  <div class="sheet">
+    <div class="row split">
+      <strong id="playerTitle" class="mono" style="word-break:break-all">—</strong>
+      <button id="closePlayer" class="ghost">✕ Закрыть</button>
+    </div>
+    <video id="video" controls playsinline preload="metadata"></video>
+    <div id="playerHint" class="dim" style="font-size:13px"></div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const MIN_DB = -90;          // нижняя граница шкалы индикатора, dBFS (та же, что «пол» детектора)
+  const STATUS_POLL_MS = 2000;
+  const LIST_POLL_MS = 15000;
+  const LIST_PAGE = 60;       // сколько записей показывать за раз; остальные — по кнопке «Показать ещё»
+  const HISTORY_LEN = 90;      // точек на графике уровня (~3 минуты)
+
+  let tzOffset = 0;            // смещение часового пояса телефона, минуты
+  let status = null;
+  let recordings = [];
+  let pinRequired = false;
+  let statusTimer;
+  let listTimer;
+  const history = [];
+
+  // ------------------------------------------------------------ HTTP
+
+  async function api(path, opts) {
+    const init = Object.assign({ cache: 'no-store' }, opts || {});
+    init.headers = Object.assign({ 'Content-Type': 'application/json' }, (opts && opts.headers) || {});
+    const res = await fetch(path, init);
+    if (res.status === 401) {
+      showLogin();
+      throw new Error('Требуется PIN');
+    }
+    return res;
+  }
+
+  async function json(path, opts) {
+    const res = await api(path, opts);
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (_) { /* не JSON */ }
+    if (!res.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+    return data;
+  }
+
+  const post = (path, body) => json(path, { method: 'POST', body: JSON.stringify(body || {}) });
+
+  function toast(text) {
+    const el = $('toast');
+    el.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => el.classList.add('hidden'), 3500);
+  }
+
+  // ------------------------------------------------------------ форматирование
+
+  const pad = (n) => String(n).padStart(2, '0');
+  // Время показываем в поясе телефона: сдвигаем эпоху и читаем UTC-поля
+  const shifted = (ms) => new Date(ms + tzOffset * 60000);
+  const fmtTime = (ms) => { const d = shifted(ms); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()); };
+  const fmtDate = (ms) => { const d = shifted(ms); return pad(d.getUTCDate()) + '.' + pad(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear(); };
+  const fmtDur = (ms) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return h ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
+  };
+  const fmtBytes = (b) => {
+    if (b < 1024) return b + ' Б';
+    const units = ['КБ', 'МБ', 'ГБ', 'ТБ'];
+    let v = b / 1024, i = 0;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    return (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + ' ' + units[i];
+  };
+  const fmtDb = (v) => (v == null ? '—' : v.toFixed(1).replace('-', '−') + ' dBFS');
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const domId = (name) => 'ev-' + name.replace(/[^A-Za-z0-9_-]/g, '_');
+
+  // ------------------------------------------------------------ экраны
+
+  function showLogin() {
+    clearInterval(statusTimer);
+    clearInterval(listTimer);
+    $('app').classList.add('hidden');
+    $('logoutBtn').classList.add('hidden');
+    $('login').classList.remove('hidden');
+    $('pin').value = '';
+    $('pin').focus();
+  }
+
+  async function showApp() {
+    $('login').classList.add('hidden');
+    $('logoutBtn').classList.toggle('hidden', !pinRequired);
+    $('app').classList.remove('hidden');
+    clearInterval(statusTimer);
+    clearInterval(listTimer);
+    statusTimer = setInterval(pollStatus, STATUS_POLL_MS);
+    listTimer = setInterval(loadRecordings, LIST_POLL_MS);
+    await Promise.all([pollStatus(), loadRecordings()]);
+  }
+
+  $('login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('loginError').textContent = '';
+    try {
+      await post('api/login', { pin: $('pin').value });
+      await showApp();
+    } catch (err) {
+      $('loginError').textContent = err.message.includes('PIN') && !err.message.includes('Требуется') ? 'Неверный PIN' : err.message;
+    }
+  });
+
+  $('logoutBtn').addEventListener('click', async () => {
+    try { await post('api/logout'); } catch (_) { /* уже разлогинены */ }
+    showLogin();
+  });
+
+  // ------------------------------------------------------------ статус
+
+  function renderStatus(s) {
+    const prevTz = tzOffset;
+    tzOffset = (s.timeZoneOffsetMinutes || 0);
+    status = s;
+
+    const titles = { WEB_ONLY: 'Запись остановлена', STARTING: 'Запуск…', STOPPING: 'Остановка…', STOPPED: 'Служба остановлена' };
+    // Запись запрошена, но Android не отдал службе камеру и микрофон (запуск из фона) — с браузера это не исправить
+    const blocked = !s.recording && !!s.blockedBySystem;
+    $('recTitle').textContent = s.recording ? 'Идёт запись' : (blocked ? 'Запись отложена' : (titles[s.phase] || s.phase));
+    $('recDot').className = 'dot ' + (s.recording ? 'rec' : (s.phase === 'STARTING' || s.phase === 'STOPPING' ? 'busy' : (blocked ? 'blocked' : '')));
+    $('recFile').textContent = s.currentFile || '—';
+
+    const segMs = s.segmentDurationSec * 1000;
+    const elapsed = (s.recording && s.segmentStartedAt) ? Math.max(0, s.serverTime - s.segmentStartedAt) : 0;
+    $('segBar').style.width = (segMs ? Math.min(100, elapsed / segMs * 100) : 0) + '%';
+    $('segInfo').textContent = s.recording
+      ? 'Сегмент ' + fmtDur(elapsed) + ' из ' + fmtDur(segMs)
+      : (blocked ? 'Веб-архив доступен · записи нет' : (s.lastError || (s.phase === 'WEB_ONLY' ? 'Веб-архив доступен' : '—')));
+    $('modeChip').textContent = s.mode === 'video' ? 'Видео + звук' : 'Только звук';
+    $('blockedNotice').classList.toggle('hidden', !blocked);
+    if (blocked) {
+      $('blockedNotice').textContent = 'Запись не идёт: Android не даёт камеру и микрофон службе, запущенной из фона. ' +
+        'Откройте приложение на телефоне или нажмите «Продолжить запись» в его уведомлении.';
+    }
+
+    const busy = s.phase === 'STARTING' || s.phase === 'STOPPING';
+    const showStart = !s.recording && s.phase !== 'STARTING';
+    $('startBtn').classList.toggle('hidden', !showStart);
+    $('stopBtn').classList.toggle('hidden', showStart);
+    $('startBtn').disabled = busy;
+    $('stopBtn').disabled = busy;
+
+    // Уровень шума
+    const db = s.noiseDbFs;
+    const loud = db != null && db >= s.noiseThresholdDbFs;
+    $('noise').textContent = fmtDb(db);
+    $('noise').className = 'big mono' + (loud ? ' loud' : '');
+    $('noiseBar').style.width = (db == null ? 0 : Math.min(100, Math.max(0, (db - MIN_DB) / -MIN_DB * 100))) + '%';
+    $('noiseBar').className = loud ? 'loud' : '';
+    $('thrMark').style.left = (Math.min(100, Math.max(0, (s.noiseThresholdDbFs - MIN_DB) / -MIN_DB * 100))) + '%';
+    const last = s.lastNoiseEvent;
+    $('thrText').textContent = 'Порог ' + fmtDb(s.noiseThresholdDbFs) + ' · источник ' + (s.audioSource || '—') +
+      (last ? ' · последний пик ' + fmtTime(last.peakAt) + ' (' + fmtDb(last.peakDb) + ')' : '') +
+      (s.videoInfo ? ' · ' + s.videoInfo : '');
+    if (s.recording) {
+      history.push(db == null ? MIN_DB : db);
+      if (history.length > HISTORY_LEN) history.shift();
+    } else if (history.length) {
+      history.length = 0;
+    }
+    drawSpark(s.noiseThresholdDbFs);
+
+    // Телефон
+    const b = s.battery;
+    $('battery').textContent = (b.level >= 0 ? b.level + '%' : '—') +
+      (b.acPlugged ? ' · от сети' : b.usbPlugged ? ' · USB' : b.charging ? ' · заряжается' : ' · от батареи');
+    $('archive').textContent = fmtBytes(s.storage.archiveBytes) + ' из ' + fmtBytes(s.storage.limitBytes) + ' · ' + s.storage.recordingCount + ' шт.';
+    $('free').textContent = fmtBytes(s.storage.freeBytes);
+    $('ntfy').textContent = !s.ntfy.enabled ? 'выключен'
+      : s.ntfy.sending ? 'отправка…'
+      : s.ntfy.lastError ? 'ошибка: ' + s.ntfy.lastError
+      : s.ntfy.lastSuccessAt ? 'активен · последний push ' + fmtTime(s.ntfy.lastSuccessAt)
+      : 'активен';
+    $('subtitle').textContent = s.device.model + ' · Android ' + s.device.androidVersion + (s.server.url ? ' · ' + s.server.url : '');
+
+    const problem = s.serverError ? ('Веб-сервер: ' + s.serverError) : s.lastError;
+    $('errorBox').textContent = problem || '';
+    $('errorBox').classList.toggle('hidden', !problem);
+
+    if (prevTz !== tzOffset) renderList(true);
+  }
+
+  function drawSpark(threshold) {
+    const canvas = $('spark');
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const y = (db) => h - Math.min(1, Math.max(0, (db - MIN_DB) / -MIN_DB)) * h;
+    const ty = y(threshold);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)';
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(w, ty); ctx.stroke();
+    ctx.setLineDash([]);
+    if (history.length < 2) return;
+    ctx.strokeStyle = '#ffb300';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    history.forEach((db, i) => {
+      const x = w - (history.length - 1 - i) * (w / (HISTORY_LEN - 1));
+      if (i === 0) ctx.moveTo(x, y(db)); else ctx.lineTo(x, y(db));
+    });
+    ctx.stroke();
+  }
+
+  async function pollStatus() {
+    try {
+      renderStatus(await json('api/status'));
+    } catch (err) {
+      if (!err.message.includes('PIN')) toast('Нет связи с телефоном: ' + err.message);
+    }
+  }
+
+  // ------------------------------------------------------------ список записей
+
+  let visibleCount = LIST_PAGE;
+  let lastListSignature = '';
+  const expandedEvents = new Set();  // записи с открытой таблицей пиков
+
+  // Список опрашивается каждые LIST_POLL_MS; перестраивать DOM нужно, только когда состав списка изменился,
+  // иначе открытая таблица пиков закрывалась бы сама через пятнадцать секунд, а кнопки «уходили из-под пальца».
+  // Размер и длительность растущего сегмента в подпись не входят — они обновляются на месте (refreshProgressRow)
+  function listSignature() {
+    return recordings.map((r) => r.name + (r.inProgress ? '*' : '') + (r.locked ? '+' : '') + r.noiseEventCount).join('|');
+  }
+
+  function metaLine(r) {
+    return fmtDate(r.startedAt) + ' ' + fmtTime(r.startedAt) + ' · ' + fmtDur(r.durationMs) + ' · ' +
+      fmtBytes(r.sizeBytes) + (r.inProgress ? ' (растёт)' : '') + ' · ' + (r.kind === 'video' ? 'видео + звук' : 'звук');
+  }
+
+  function refreshProgressRow() {
+    const rec = recordings.find((r) => r.inProgress);
+    if (!rec) return;
+    const item = Array.from($('list').children).find((e) => e.dataset.name === rec.name);
+    if (item) item.querySelector('.meta').textContent = metaLine(rec);
+  }
+
+  function renderList(force) {
+    const el = $('list');
+    const signature = listSignature();
+    if (!force && signature === lastListSignature && el.childElementCount) {
+      refreshProgressRow();
+      return;
+    }
+    lastListSignature = signature;
+    if (!recordings.length) {
+      el.innerHTML = '<p class="dim empty">Записей пока нет. Запустите запись — сегменты появятся здесь автоматически.</p>';
+      $('count').textContent = '';
+      return;
+    }
+    $('count').textContent = '· ' + recordings.length;
+    const shown = recordings.slice(0, visibleCount);
+    el.innerHTML = shown.map((r) => {
+      const badge = r.noiseEventCount
+        ? '<button class="badge" data-act="events" data-name="' + esc(r.name) + '" title="Показать пики шума">⚠ ' + r.noiseEventCount +
+          ' пик. · ' + fmtDb(r.maxNoiseDb) + '</button>'
+        : '<span class="badge quiet">без пиков</span>';
+      const actions = r.inProgress
+        ? '<span class="badge writing">записывается…</span>'
+        : '<button data-act="play" data-name="' + esc(r.name) + '" title="Воспроизвести">▶ Смотреть</button>' +
+          '<a class="iconBtn" style="display:inline-block" title="Скачать" href="recordings/' + encodeURIComponent(r.name) + '/download">⇩</a>' +
+          '<button class="iconBtn danger" data-act="delete" data-name="' + esc(r.name) + '" title="Удалить">Удалить</button>';
+      const lock = '<button class="iconBtn' + (r.locked ? ' on' : '') + '" data-act="lock" data-name="' + esc(r.name) + '" title="' +
+        (r.locked ? 'Снять защиту' : 'Защитить от перезаписи') + '">' + (r.locked ? '★' : '☆') + '</button>';
+      return '<div class="item" data-name="' + esc(r.name) + '">' +
+        '<div><div class="name">' + esc(r.name) + '</div>' +
+        '<div class="meta">' + metaLine(r) + '</div>' +
+        badge + '</div>' +
+        '<div class="itemActions">' + actions + lock + '</div>' +
+        '<div class="events hidden" id="' + domId(r.name) + '"></div>' +
+        '</div>';
+    }).join('') +
+      (recordings.length > shown.length
+        ? '<div class="more"><button class="ghost" data-act="more">Показать ещё ' + Math.min(LIST_PAGE, recordings.length - shown.length) +
+          ' из ' + (recordings.length - shown.length) + '</button></div>'
+        : '');
+    shown.filter((r) => expandedEvents.has(r.name)).forEach((r) => {
+      showEvents(r.name).catch((err) => { if (!err.message.includes('PIN')) toast(err.message); });
+    });
+  }
+
+  async function loadRecordings() {
+    try {
+      recordings = await json('api/recordings');
+      renderList();
+    } catch (err) {
+      if (!err.message.includes('PIN')) toast('Не удалось получить список записей: ' + err.message);
+    }
+  }
+
+  const findRecording = (name) => recordings.find((r) => r.name === name);
+
+  async function toggleEvents(name) {
+    if (expandedEvents.has(name)) {
+      expandedEvents.delete(name);
+      $(domId(name)).classList.add('hidden');
+      return;
+    }
+    expandedEvents.add(name);
+    await showEvents(name);
+  }
+
+  /** Показывает таблицу пиков записи; после перестроения списка загружает её заново. */
+  async function showEvents(name) {
+    const panel = $(domId(name));
+    if (!panel) { expandedEvents.delete(name); return; }
+    if (!panel.dataset.loaded) {
+      const rec = findRecording(name);
+      const events = await json('api/recordings/' + encodeURIComponent(name) + '/events');
+      panel.innerHTML = events.length && rec
+        ? '<table class="evs"><tr><th>Начало</th><th>Пик</th><th>Длительность</th><th></th></tr>' + events.map((ev) => {
+          const offset = Math.max(0, ev.startedAt - rec.startedAt) / 1000;
+          return '<tr><td>' + fmtTime(ev.startedAt) + '</td>' +
+            '<td class="' + (status && ev.peakDb >= status.noiseThresholdDbFs ? 'loud' : '') + '">' + fmtDb(ev.peakDb) +
+            (ev.notified ? ' <span title="По этому пику был отправлен push">📣</span>' : '') + '</td>' +
+            '<td>' + (ev.durationMs / 1000).toFixed(1) + ' с</td>' +
+            '<td><button class="ghost" data-act="seek" data-name="' + esc(name) + '" data-offset="' + offset.toFixed(2) + '">▶ с ' + fmtDur(offset * 1000) + '</button></td></tr>';
+        }).join('') + '</table>'
+        : '<p class="dim" style="margin:8px 0">Пики выше порога в этом отрезке не зафиксированы.</p>';
+      panel.dataset.loaded = '1';
+    }
+    if (expandedEvents.has(name)) panel.classList.remove('hidden');
+  }
+
+  function openPlayer(name, offset) {
+    const rec = findRecording(name);
+    if (!rec) return;
+    const video = $('video');
+    video.className = rec.kind === 'audio' ? 'audio' : '';
+    video.src = 'recordings/' + encodeURIComponent(name);
+    $('playerTitle').textContent = name;
+    $('playerHint').textContent = fmtDate(rec.startedAt) + ' ' + fmtTime(rec.startedAt) + ' · ' + fmtDur(rec.durationMs) + ' · ' + fmtBytes(rec.sizeBytes) +
+      (rec.noiseEventCount ? ' · пиков шума: ' + rec.noiseEventCount : '');
+    $('player').classList.remove('hidden');
+    if (offset) {
+      const seek = () => { video.currentTime = offset; video.removeEventListener('loadedmetadata', seek); };
+      video.addEventListener('loadedmetadata', seek);
+    }
+    video.play().catch(() => { /* автовоспроизведение с звуком может быть заблокировано — пользователь нажмёт play */ });
+  }
+
+  function closePlayer() {
+    const video = $('video');
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    $('player').classList.add('hidden');
+  }
+
+  $('list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const name = btn.dataset.name;
+    const act = btn.dataset.act;
+    try {
+      if (act === 'more') { visibleCount += LIST_PAGE; renderList(true); }
+      else if (act === 'play') openPlayer(name);
+      else if (act === 'seek') { openPlayer(name, parseFloat(btn.dataset.offset)); }
+      else if (act === 'events') await toggleEvents(name);
+      else if (act === 'lock') {
+        const rec = findRecording(name);
+        await post('api/recordings/' + encodeURIComponent(name) + '/lock', { locked: !(rec && rec.locked) });
+        await loadRecordings();
+      } else if (act === 'delete') {
+        if (confirm('Удалить ' + name + '? Действие необратимо.')) {
+          await post('api/recordings/' + encodeURIComponent(name) + '/delete');
+          await loadRecordings();
+        }
+      }
+    } catch (err) {
+      if (!err.message.includes('PIN')) toast(err.message);
+    }
+  });
+
+  $('closePlayer').addEventListener('click', closePlayer);
+  $('player').addEventListener('click', (e) => { if (e.target === $('player')) closePlayer(); });
+  $('refreshBtn').addEventListener('click', () => { loadRecordings(); pollStatus(); });
+  $('startBtn').addEventListener('click', async () => {
+    try { await post('api/record/start'); } catch (err) { if (!err.message.includes('PIN')) toast(err.message); }
+    await pollStatus();
+  });
+  $('stopBtn').addEventListener('click', async () => {
+    try { await post('api/record/stop'); await pollStatus(); } catch (err) { if (!err.message.includes('PIN')) toast(err.message); }
+  });
+  $('testBtn').addEventListener('click', async () => {
+    try { toast((await post('api/ntfy/test')).message); await pollStatus(); } catch (err) { if (!err.message.includes('PIN')) toast(err.message); }
+  });
+  window.addEventListener('resize', () => { if (status) drawSpark(status.noiseThresholdDbFs); });
+
+  // ------------------------------------------------------------ запуск
+
+  (async function init() {
+    try {
+      const auth = await json('api/auth');
+      pinRequired = !!auth.pinRequired;
+      if (auth.authorized) {
+        await showApp();
+      } else {
+        showLogin();
+      }
+    } catch (err) {
+      toast('Не удалось связаться с телефоном: ' + err.message);
+      showLogin();
+    }
+  })();
+})();
+</script>
+</body>
+</html>
