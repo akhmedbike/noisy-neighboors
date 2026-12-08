@@ -38,7 +38,7 @@
   #subtitle { margin: 0; color: var(--dim); font-size: 12px; }
   main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
-  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); }
   .row { display: flex; align-items: center; gap: 10px; }
   .row.split { justify-content: space-between; }
   .dot { width: 12px; height: 12px; border-radius: 50%; background: #555; flex: none; }
@@ -61,18 +61,20 @@
   .notice { border: 1px solid #4a1c1c; color: var(--alert); padding: 10px 12px; border-radius: 10px; margin: 0; font-size: 13px; white-space: pre-wrap; }
   #login { max-width: 360px; margin: 12vh auto 0; display: grid; gap: 12px; }
   #login p { margin: 0; color: var(--dim); }
-  .item { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 20px; align-items: start;
+    padding: 16px 0; border-top: 1px solid var(--line); }
   .item:first-child { border-top: 0; }
-  .name { font-family: var(--mono); font-size: 14px; word-break: break-all; }
-  .meta { color: var(--dim); font-size: 13px; margin-top: 2px; }
+  .name { font-family: var(--mono); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+  .meta { color: var(--dim); font-size: 13px; margin-top: 5px; }
   .itemActions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-  .iconBtn { padding: 8px 11px; }
-  .iconBtn.on { color: var(--accent); border-color: var(--accent); }
-  .iconBtn.danger { color: var(--alert); }
+  .recordAction { display: inline-flex; gap: 5px; align-items: center; justify-content: center;
+    min-height: 44px; padding: 7px 10px; font-size: 14px; text-align: center; }
+  .recordAction.on { color: var(--accent); border-color: var(--accent); }
+  .download { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; color: var(--text); }
   .badge { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: #2c1010; border: 1px solid #5a2020; color: var(--alert); }
   .badge.quiet, .badge.writing { background: #151515; border-color: var(--line); color: var(--dim); }
   .badge.writing { animation: blink 1.4s ease-in-out infinite; }
-  .events { grid-column: 1 / -1; overflow-x: auto; }
+  .events { grid-column: 1 / -1; min-width: 0; overflow-x: auto; }
   table.evs { width: 100%; border-collapse: collapse; font-size: 13px; }
   table.evs th { text-align: left; color: var(--dim); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
   table.evs td { padding: 6px 8px; border-bottom: 1px solid #161616; white-space: nowrap; }
@@ -83,6 +85,13 @@
   .sheet video { width: 100%; max-height: 70vh; background: #000; border-radius: 10px; margin-top: 10px; display: block; }
   .sheet video.audio { max-height: 54px; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222; border: 1px solid var(--line); color: var(--text); padding: 10px 16px; border-radius: 10px; z-index: 30; max-width: 90vw; }
+  @media (max-width: 700px) {
+    main { padding: 12px; }
+    .card { padding: 14px; }
+    .item { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .itemActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .itemActions .writing { justify-self: start; margin-top: 0; }
+  }
 </style>
 </head>
 <body>
@@ -341,11 +350,11 @@
       (b.acPlugged ? ' · от сети' : b.usbPlugged ? ' · USB' : b.charging ? ' · заряжается' : ' · от батареи');
     $('archive').textContent = fmtBytes(s.storage.archiveBytes) + ' из ' + fmtBytes(s.storage.limitBytes) + ' · ' + s.storage.recordingCount + ' шт.';
     $('free').textContent = fmtBytes(s.storage.freeBytes);
-    $('ntfy').textContent = !s.ntfy.enabled ? 'выключен'
-      : s.ntfy.sending ? 'отправка…'
+    const ntfyStatus = s.ntfy.enabled ? 'активен' : 'выключен';
+    $('ntfy').textContent = s.ntfy.sending ? 'отправка…'
       : s.ntfy.lastError ? 'ошибка: ' + s.ntfy.lastError
-      : s.ntfy.lastSuccessAt ? 'активен · последний push ' + fmtTime(s.ntfy.lastSuccessAt)
-      : 'активен';
+      : s.ntfy.lastSuccessAt ? ntfyStatus + ' · последний push ' + fmtTime(s.ntfy.lastSuccessAt)
+      : ntfyStatus;
     $('subtitle').textContent = s.device.model + ' · Android ' + s.device.androidVersion + (s.server.url ? ' · ' + s.server.url : '');
 
     const problem = s.serverError ? ('Веб-сервер: ' + s.serverError) : s.lastError;
@@ -436,16 +445,18 @@
         : '<span class="badge quiet">без пиков</span>';
       const actions = r.inProgress
         ? '<span class="badge writing">записывается…</span>'
-        : '<button data-act="play" data-name="' + esc(r.name) + '" title="Воспроизвести">▶ Смотреть</button>' +
-          '<a class="iconBtn" style="display:inline-block" title="Скачать" href="recordings/' + encodeURIComponent(r.name) + '/download">⇩</a>' +
-          '<button class="iconBtn danger" data-act="delete" data-name="' + esc(r.name) + '" title="Удалить">Удалить</button>';
-      const lock = '<button class="iconBtn' + (r.locked ? ' on' : '') + '" data-act="lock" data-name="' + esc(r.name) + '" title="' +
-        (r.locked ? 'Снять защиту' : 'Защитить от перезаписи') + '">' + (r.locked ? '★' : '☆') + '</button>';
+        : '<button class="recordAction" data-act="play" data-name="' + esc(r.name) + '"><span aria-hidden="true">▶</span>' +
+          (r.kind === 'audio' ? 'Слушать' : 'Смотреть') + '</button>' +
+          '<a class="recordAction download" href="recordings/' + encodeURIComponent(r.name) + '/download">Скачать</a>';
+      const lock = '<button class="recordAction ghost' + (r.locked ? ' on' : '') + '" data-act="lock" data-name="' + esc(r.name) +
+        '" aria-pressed="' + r.locked + '"><span aria-hidden="true">' + (r.locked ? '★' : '☆') + '</span>Защита</button>';
+      const remove = r.inProgress ? '' :
+        '<button class="recordAction danger" data-act="delete" data-name="' + esc(r.name) + '">Удалить</button>';
       return '<div class="item" data-name="' + esc(r.name) + '">' +
         '<div><div class="name">' + esc(r.name) + '</div>' +
         '<div class="meta">' + metaLine(r) + '</div>' +
         badge + '</div>' +
-        '<div class="itemActions">' + actions + lock + '</div>' +
+        '<div class="itemActions">' + actions + lock + remove + '</div>' +
         '<div class="events hidden" id="' + domId(r.name) + '"></div>' +
         '</div>';
     }).join('') +
