@@ -134,7 +134,7 @@ fun Application.installWebApi(deps: WebApiDeps) {
             if (!queued) {
                 call.respond(HttpStatusCode.BadRequest, ErrorResponse("Задайте имя топика ntfy — сейчас оно пустое или некорректное"))
             } else {
-                call.respond(OkResponse(true, "Тестовое уведомление отправлено"))
+                call.respond(OkResponse(true, "Проверка ntfy запущена"))
             }
         }
 

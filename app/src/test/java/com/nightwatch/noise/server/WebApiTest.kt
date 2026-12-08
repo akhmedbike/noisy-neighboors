@@ -192,7 +192,9 @@ class WebApiTest {
         assertEquals(1, control.startCalls)
         assertEquals(HttpStatusCode.OK, client.post("api/record/stop").status)
         assertEquals(1, control.stopCalls)
-        assertEquals(HttpStatusCode.OK, client.post("api/ntfy/test").status)
+        val notificationTest = client.post("api/ntfy/test")
+        assertEquals(HttpStatusCode.OK, notificationTest.status)
+        assertTrue(notificationTest.bodyAsText().contains("Проверка ntfy запущена"))
         assertEquals(1, control.testCalls)
 
         control.startResult = StartResult.NO_PERMISSION

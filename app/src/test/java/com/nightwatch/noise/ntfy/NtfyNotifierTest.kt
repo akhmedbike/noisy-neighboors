@@ -53,10 +53,14 @@ class NtfyNotifierTest {
                     return MockResponse().setResponseCode(404)
                 }
                 // Заглушка ведёт себя как ntfy с приватным топиком: без правильного токена — 401
-                val authorized = request.getHeader("Authorization") == "Bearer tk_secret"
+                val status = when (request.getHeader("Authorization")) {
+                    "Bearer tk_secret" -> 200
+                    "Bearer tk_readonly" -> 403
+                    else -> 401
+                }
                 return MockResponse()
-                    .setResponseCode(if (authorized) 200 else 401)
-                    .setBody(if (authorized) "ok" else "denied")
+                    .setResponseCode(status)
+                    .setBody(if (status == 200) "ok" else "denied")
             }
         }
         server.start()
@@ -251,7 +255,23 @@ class NtfyNotifierTest {
         notifier.onNoise(-20f, nowMs, null, settings(token = "wrong"), null)
         val state = awaitDelivered(1)
         assertTrue(state.lastError.orEmpty(), state.lastError.orEmpty().contains("HTTP 401"))
+        assertTrue(state.lastError.orEmpty().contains("на этом сервере ntfy"))
         assertNull(state.lastSuccessAt)
+    }
+
+    @Test
+    fun pastedAuthorizationHeaderUsesOneBearerPrefix() {
+        assertTrue(notifier.sendTest(settings(token = "  Authorization: bEaReR tk_secret\n"), null))
+        assertNull(awaitDelivered(1).lastError)
+        assertEquals("Bearer tk_secret", captured.single().headers["Authorization"])
+    }
+
+    @Test
+    fun topicPermissionErrorExplainsTheMissingPublishAccess() {
+        assertTrue(notifier.sendTest(settings(token = "tk_readonly"), null))
+        val error = awaitDelivered(1).lastError.orEmpty()
+        assertTrue(error.contains("HTTP 403"))
+        assertTrue(error.contains("нет права отправлять сообщения в этот топик"))
     }
 
     @Test

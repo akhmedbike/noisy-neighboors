@@ -137,7 +137,7 @@ class NtfyNotifier(
                     Log.i(TAG, "ntfy push sent to ${settings.ntfyTopic}")
                     NtfyState(lastSuccessAt = clock())
                 } else {
-                    Log.w(TAG, "ntfy push failed: $error")
+                    Log.w(TAG, "ntfy push failed: ${error.javaClass.simpleName}")
                     state.copy(sending = false, lastError = error.message ?: error.javaClass.simpleName)
                 }
             }
@@ -151,19 +151,36 @@ class NtfyNotifier(
             .url(url)
             .post(json.encodeToString(message).toRequestBody(JSON_MEDIA_TYPE))
             .apply {
-                val token = settings.ntfyToken.trim()
+                val token = readAccessToken(settings.ntfyToken)
                 if (token.isNotEmpty()) header("Authorization", "Bearer $token")
             }
             .build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code} ${response.message}")
+            if (!response.isSuccessful) {
+                val detail = when (response.code) {
+                    401 -> "сервер не принял токен. Вставьте действующий токен из аккаунта на этом сервере ntfy"
+                    403 -> "у аккаунта нет права отправлять сообщения в этот топик. Проверьте имя и права доступа"
+                    else -> response.message
+                }
+                throw IOException("HTTP ${response.code} — $detail")
+            }
         }
+    }
+
+    private fun readAccessToken(raw: String): String {
+        val value = raw.trim().removeSurrounding("\"").removeSurrounding("'").trim()
+        if (value.isEmpty()) return ""
+        val token = value.replaceFirst(BEARER_PREFIX, "")
+        if (!ACCESS_TOKEN.matches(token)) throw IOException("Вставьте токен доступа ntfy. В нём не должно быть пробелов или переносов строк")
+        return token
     }
 
     companion object {
         private const val TAG = "NightWatch/Ntfy"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private const val TOPIC_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
+        private val BEARER_PREFIX = Regex("^(?:Authorization\\s*:\\s*)?Bearer(?:\\s+|$)", RegexOption.IGNORE_CASE)
+        private val ACCESS_TOKEN = Regex("[a-zA-Z0-9._~+/\\-]+=*")
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

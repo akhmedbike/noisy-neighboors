@@ -179,6 +179,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     value = settings.ntfyServerUrl,
                     onValueChange = { urlText -> vm.update { it.copy(ntfyServerUrl = urlText.take(200)) } },
                     label = { Text("Адрес сервера ntfy") },
+                    supportingText = { Text("Например, https://ntfy.sh. Имя топика укажите ниже.") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth(),
@@ -207,11 +208,12 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 TextButton(onClick = { vm.update { it.copy(ntfyTopic = NtfyNotifier.generateTopic()) } }) {
                     Text("Сгенерировать случайное сложное имя")
                 }
-                SmallText("На публичном ntfy.sh имя топика — единственный ключ к подписке: используйте случайное имя.")
+                SmallText("Для открытого топика выберите случайное имя. У закрытого топика доступ задаётся в аккаунте ntfy.")
                 OutlinedTextField(
                     value = settings.ntfyToken,
-                    onValueChange = { token -> vm.update { it.copy(ntfyToken = token.trim().take(400)) } },
-                    label = { Text("Токен доступа (Bearer, для приватных топиков)") },
+                    onValueChange = { token -> vm.update { it.copy(ntfyToken = token.take(400)) } },
+                    label = { Text("Токен доступа ntfy") },
+                    supportingText = { Text("Возьмите токен в разделе Account на том же сервере. Для открытого топика поле можно оставить пустым.") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = PasswordVisualTransformation(),
