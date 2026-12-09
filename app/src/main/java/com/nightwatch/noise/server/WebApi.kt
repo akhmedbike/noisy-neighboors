@@ -1,6 +1,7 @@
 package com.nightwatch.noise.server
 
 import com.nightwatch.noise.core.NoiseEventRecord
+import com.nightwatch.noise.core.RecordingSchedule
 import com.nightwatch.noise.storage.CircularStorageManager
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -19,6 +20,7 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +46,8 @@ enum class StartResult {
     /** Android не даёт камеру и микрофон службе, запущенной из фона: запись отложена до команды из приложения или уведомления. */
     BLOCKED_BY_SYSTEM,
 
+    SCHEDULE_ENABLED,
+
     /** Служба не ответила за отведённое время. */
     UNAVAILABLE,
 }
@@ -54,7 +58,9 @@ interface WebControl {
     /** Запускает запись по команде из браузера и дожидается решения службы. */
     fun startRecording(): StartResult
 
-    fun stopRecording()
+    fun stopRecording(): Boolean
+
+    fun updateSchedule(schedule: RecordingSchedule): ScheduleDto?
 
     /** @return false, если ntfy выключен или топик не задан. */
     fun sendTestNotification(): Boolean
@@ -85,7 +91,7 @@ fun Application.installWebApi(deps: WebApiDeps) {
             val body = runCatching { call.receive<LoginRequest>() }.getOrNull()
             val token = body?.let { deps.auth.login(it.pin) }
             if (token == null) {
-                call.respond(HttpStatusCode.Unauthorized, ErrorResponse("Неверный PIN"))
+                call.respond(HttpStatusCode.Unauthorized, ErrorResponse(call.webText("Incorrect PIN", "Неверный PIN")))
                 return@post
             }
             call.response.headers.append(HttpHeaders.SetCookie, deps.auth.sessionCookie(token))
@@ -101,40 +107,57 @@ fun Application.installWebApi(deps: WebApiDeps) {
             if (!call.requireAuth(deps)) return@get
             call.readStorage { deps.control.status() }?.let { call.respond(it) }
         }
+        put("/api/schedule") {
+            if (!call.requireAuth(deps)) return@put
+            val request = runCatching { call.receive<ScheduleRequest>() }.getOrNull()
+            val schedule = request?.let { RecordingSchedule(it.enabled, it.startMinute, it.endMinute) }
+            if (schedule == null || !schedule.isValid()) {
+                call.respond(HttpStatusCode.BadRequest, ErrorResponse(call.webText("Start and stop times must differ", "Укажите разное время начала и окончания")))
+                return@put
+            }
+            val saved = call.readStorage { deps.control.updateSchedule(schedule) }
+            if (saved == null) {
+                if (!call.response.isCommitted) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse(call.webText("Recording service did not respond", "Служба записи не ответила")))
+            } else call.respond(saved)
+        }
         post("/api/record/start") {
             if (!call.requireAuth(deps)) return@post
             // Браузеру нельзя отвечать «запущена», пока служба не решила, есть ли у неё право на камеру и микрофон
             when (call.readStorage { deps.control.startRecording() }) {
-                StartResult.STARTED -> call.respond(OkResponse(true, "Запись запущена"))
+                StartResult.STARTED -> call.respond(OkResponse(true, call.webText("Recording started", "Запись запущена")))
+                StartResult.SCHEDULE_ENABLED -> call.respond(HttpStatusCode.Conflict, ErrorResponse(call.webText("Turn off the recording schedule first", "Сначала отключите расписание записи")))
                 StartResult.BLOCKED_BY_SYSTEM -> call.respond(
                     HttpStatusCode.Conflict,
                     ErrorResponse(
-                        "Запись отложена: Android не даёт камеру и микрофон в фоне. " +
-                            "Откройте приложение на телефоне или нажмите «Продолжить запись» в его уведомлении",
+                        call.webText(
+                            "Android blocked camera and microphone access. Open NightWatch on the recorder or tap Resume recording.",
+                            "Запись отложена: Android не даёт камеру и микрофон в фоне. Откройте приложение на телефоне или нажмите «Продолжить запись».",
+                        ),
                     ),
                 )
                 StartResult.NO_PERMISSION -> call.respond(
                     HttpStatusCode.Conflict,
-                    ErrorResponse("Не удалось запустить запись: нет разрешений или устройство занято"),
+                    ErrorResponse(call.webText("Could not start recording: permission is missing or the device is busy", "Не удалось запустить запись: нет разрешений или устройство занято")),
                 )
                 StartResult.UNAVAILABLE, null -> call.respond(
                     HttpStatusCode.ServiceUnavailable,
-                    ErrorResponse("Служба записи не ответила"),
+                    ErrorResponse(call.webText("Recording service did not respond", "Служба записи не ответила")),
                 )
             }
         }
         post("/api/record/stop") {
             if (!call.requireAuth(deps)) return@post
-            call.readStorage { deps.control.stopRecording() } ?: return@post
-            call.respond(OkResponse(ok = true, message = "Запись остановлена"))
+            val stopped = call.readStorage { deps.control.stopRecording() } ?: return@post
+            if (stopped) call.respond(OkResponse(ok = true, message = call.webText("Recording stopped", "Запись остановлена")))
+            else call.respond(HttpStatusCode.Conflict, ErrorResponse(call.webText("Turn off the recording schedule first", "Сначала отключите расписание записи")))
         }
         post("/api/ntfy/test") {
             if (!call.requireAuth(deps)) return@post
             val queued = call.readStorage { deps.control.sendTestNotification() } ?: return@post
             if (!queued) {
-                call.respond(HttpStatusCode.BadRequest, ErrorResponse("Задайте имя топика ntfy — сейчас оно пустое или некорректное"))
+                call.respond(HttpStatusCode.BadRequest, ErrorResponse(call.webText("Enter a valid ntfy topic name", "Задайте имя топика ntfy — сейчас оно пустое или некорректное")))
             } else {
-                call.respond(OkResponse(true, "Проверка ntfy запущена"))
+                call.respond(OkResponse(true, call.webText("ntfy test started", "Проверка ntfy запущена")))
             }
         }
 
@@ -156,30 +179,30 @@ fun Application.installWebApi(deps: WebApiDeps) {
                 val name = call.parameters["name"].orEmpty()
                 val request = runCatching { call.receive<LockRequest>() }.getOrNull()
                 if (request == null) {
-                    call.respond(HttpStatusCode.BadRequest, ErrorResponse("Нужен JSON {\"locked\": true|false}"))
+                    call.respond(HttpStatusCode.BadRequest, ErrorResponse(call.webText("Send a Boolean locked field", "Укажите логическое поле locked")))
                     return@post
                 }
                 val exists = call.readStorage { deps.storage.resolveFile(name) != null } ?: return@post
                 if (!exists) {
-                    call.respond(HttpStatusCode.NotFound, ErrorResponse("Запись не найдена"))
+                    call.respond(HttpStatusCode.NotFound, ErrorResponse(call.webText("Recording not found", "Запись не найдена")))
                     return@post
                 }
                 call.readStorage { deps.storage.setLocked(name, request.locked) } ?: return@post
-                call.respond(OkResponse(true, if (request.locked) "Запись защищена от перезаписи" else "Защита снята"))
+                call.respond(OkResponse(true, if (request.locked) call.webText("Recording protected", "Запись защищена от перезаписи") else call.webText("Recording unprotected", "Защита снята")))
             }
             post("/delete") {
                 if (!call.requireAuth(deps)) return@post
                 val name = call.parameters["name"].orEmpty()
                 val exists = call.readStorage { deps.storage.resolveFile(name) != null } ?: return@post
                 if (!exists) {
-                    call.respond(HttpStatusCode.NotFound, ErrorResponse("Запись не найдена"))
+                    call.respond(HttpStatusCode.NotFound, ErrorResponse(call.webText("Recording not found", "Запись не найдена")))
                     return@post
                 }
                 val deleted = call.readStorage { deps.storage.delete(name) } ?: return@post
                 if (!deleted) {
-                    call.respond(HttpStatusCode.Conflict, ErrorResponse("Файл ещё записывается"))
+                    call.respond(HttpStatusCode.Conflict, ErrorResponse(call.webText("Recording is still in progress", "Файл ещё записывается")))
                 } else {
-                    call.respond(OkResponse(true, "Запись удалена"))
+                    call.respond(OkResponse(true, call.webText("Recording deleted", "Запись удалена")))
                 }
             }
         }
@@ -199,7 +222,7 @@ private suspend fun ApplicationCall.respondHtml(deps: WebApiDeps) {
 /** Отвечает 401 и возвращает false, если запрос не авторизован. */
 private suspend fun ApplicationCall.requireAuth(deps: WebApiDeps): Boolean {
     if (deps.auth.isAuthorized(this)) return true
-    respond(HttpStatusCode.Unauthorized, ErrorResponse("Требуется PIN"))
+    respond(HttpStatusCode.Unauthorized, ErrorResponse(webText("PIN required", "Требуется PIN")))
     return false
 }
 
@@ -231,7 +254,7 @@ private suspend fun ApplicationCall.serveMedia(deps: WebApiDeps, download: Boole
     val name = parameters["name"].orEmpty()
     val file = withContext(Dispatchers.IO) { deps.storage.resolveFile(name) }
     if (file == null) {
-        respond(HttpStatusCode.NotFound, ErrorResponse("Запись не найдена"))
+        respond(HttpStatusCode.NotFound, ErrorResponse(webText("Recording not found", "Запись не найдена")))
         return
     }
     val contentType = deps.storage.kindOf(name)?.contentType ?: "application/octet-stream"
@@ -239,4 +262,10 @@ private suspend fun ApplicationCall.serveMedia(deps: WebApiDeps, download: Boole
     response.header(HttpHeaders.CacheControl, "no-store")
     // Тип задаем явно: .m4a должен уходить как audio/mp4, чтобы браузер выбрал плеер
     respond(LocalFileContent(file, ContentType.parse(contentType)))
+}
+
+
+private fun ApplicationCall.webText(english: String, russian: String): String {
+    val language = request.headers[HttpHeaders.AcceptLanguage]?.substringBefore(',')?.substringBefore(';')?.trim()?.substringBefore('-')
+    return if (language.equals("ru", ignoreCase = true)) russian else english
 }

@@ -1,5 +1,6 @@
 package com.nightwatch.noise.recorder
 
+import com.nightwatch.noise.util.interfaceText
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.SurfaceTexture
@@ -56,9 +57,9 @@ object CameraPlanner {
     @SuppressLint("MissingPermission")
     fun plan(context: Context, facing: CameraFacing, rotationOverride: Int?): CameraPlan {
         val manager = context.getSystemService(CameraManager::class.java)
-            ?: throw CameraUnavailableException("CameraManager недоступен")
+            ?: throw CameraUnavailableException(interfaceText("CameraManager is unavailable", "CameraManager недоступен"))
         val ids = manager.cameraIdList
-        if (ids.isEmpty()) throw CameraUnavailableException("Камеры не найдены")
+        if (ids.isEmpty()) throw CameraUnavailableException(interfaceText("No camera found", "Камеры не найдены"))
 
         val wanted =
             if (facing == CameraFacing.BACK) CameraCharacteristics.LENS_FACING_BACK else CameraCharacteristics.LENS_FACING_FRONT
@@ -74,9 +75,9 @@ object CameraPlanner {
 
         val chars = manager.getCameraCharacteristics(cameraId)
         val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-            ?: throw CameraUnavailableException("Камера не сообщает поддерживаемые форматы")
+            ?: throw CameraUnavailableException(interfaceText("Camera formats are unavailable", "Камера не сообщает поддерживаемые форматы"))
         val sizes = map.getOutputSizes(SurfaceTexture::class.java)
-            ?: throw CameraUnavailableException("Камера не отдаёт размеры для SurfaceTexture")
+            ?: throw CameraUnavailableException(interfaceText("Camera has no SurfaceTexture output sizes", "Камера не отдаёт размеры для SurfaceTexture"))
         val size = chooseSize(sizes)
         val sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
         val clockwise = ((rotationOverride ?: sensorOrientation) % 360 + 360) % 360
@@ -156,7 +157,7 @@ class CameraSource(
         targetSurface = surface
         try {
             val manager = context.getSystemService(CameraManager::class.java)
-                ?: throw CameraUnavailableException("CameraManager недоступен")
+                ?: throw CameraUnavailableException(interfaceText("CameraManager is unavailable", "CameraManager недоступен"))
             opening = true
             manager.openCamera(plan.cameraId, stateCallback, handler)
         } catch (t: Throwable) {
@@ -205,11 +206,11 @@ class CameraSource(
         }
 
         override fun onDisconnected(camera: CameraDevice) {
-            handleDeviceFailure(camera, CameraUnavailableException("Камера отключилась системами устройства"))
+            handleDeviceFailure(camera, CameraUnavailableException(interfaceText("The device disconnected the camera", "Камера отключилась системами устройства")))
         }
 
         override fun onError(camera: CameraDevice, error: Int) {
-            handleDeviceFailure(camera, CameraUnavailableException("Ошибка камеры (код $error)"))
+            handleDeviceFailure(camera, CameraUnavailableException(interfaceText("Camera error (code $error)", "Ошибка камеры (код $error)")))
         }
     }
 
@@ -251,8 +252,8 @@ class CameraSource(
             }
             session = s
             try {
-                val owner = device ?: throw CameraUnavailableException("Камера закрылась до конфигурации сессии")
-                val target = targetSurface ?: throw CameraUnavailableException("Поверхность камеры уже освобождена")
+                val owner = device ?: throw CameraUnavailableException(interfaceText("Camera closed before session setup", "Камера закрылась до конфигурации сессии"))
+                val target = targetSurface ?: throw CameraUnavailableException(interfaceText("Camera surface has been released", "Поверхность камеры уже освобождена"))
                 val request = owner.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
                     addTarget(target)
                     plan.fpsRange?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
@@ -269,7 +270,7 @@ class CameraSource(
 
         override fun onConfigureFailed(s: CameraCaptureSession) {
             s.close()
-            fail(CameraSessionException("Камера не смогла открыть сессию записи ${plan.streamWidth}×${plan.streamHeight}"))
+            fail(CameraSessionException(interfaceText("Could not configure a ${plan.streamWidth}×${plan.streamHeight} capture session", "Камера не смогла открыть сессию записи ${plan.streamWidth}×${plan.streamHeight}")))
         }
     }
 
@@ -286,7 +287,7 @@ class CameraSource(
         override fun onCaptureFailed(session: CameraCaptureSession, request: CaptureRequest, failure: android.hardware.camera2.CaptureFailure) {
             // Единичные сбои нормальны; длинная серия подряд означает, что камера перестала выдавать кадры
             if (++consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-                fail(CameraUnavailableException("Камера перестала выдавать кадры"))
+                fail(CameraUnavailableException(interfaceText("The camera stopped producing frames", "Камера перестала выдавать кадры")))
             }
         }
     }
@@ -299,8 +300,8 @@ class CameraSource(
         if (closed) return
         val reference = if (lastFrameNanos == 0L) configuredNanos else lastFrameNanos
         if (System.nanoTime() - reference >= STALL_NANOS) {
-            val since = if (lastFrameNanos == 0L) "не выдала ни одного кадра с момента старта" else "перестала выдавать кадры"
-            fail(CameraUnavailableException("Камера $since (тишина ${STALL_NANOS / 1_000_000_000} с)"))
+            val since = if (lastFrameNanos == 0L) interfaceText("produced no frames after starting", "не выдала ни одного кадра с момента старта") else interfaceText("stopped producing frames", "перестала выдавать кадры")
+            fail(CameraUnavailableException(interfaceText("The camera $since (${STALL_NANOS / 1_000_000_000} s without frames)", "Камера $since (тишина ${STALL_NANOS / 1_000_000_000} с)")))
             return
         }
         handler.postDelayed(::checkCameraAlive, WATCHDOG_INTERVAL_MS)

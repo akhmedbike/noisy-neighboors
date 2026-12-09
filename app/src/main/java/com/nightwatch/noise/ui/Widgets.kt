@@ -1,5 +1,6 @@
 package com.nightwatch.noise.ui
 
+import com.nightwatch.noise.util.interfaceText
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -55,7 +56,7 @@ fun QrCodeImage(content: String, size: Dp, modifier: Modifier = Modifier) {
     ) {
         Image(
             bitmap = image,
-            contentDescription = "QR-код со ссылкой на веб-архив",
+            contentDescription = interfaceText("QR code for the web archive", "QR-код со ссылкой на веб-архив"),
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxSize()

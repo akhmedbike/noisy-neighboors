@@ -23,6 +23,7 @@ import com.nightwatch.noise.App
 import com.nightwatch.noise.BuildConfig
 import com.nightwatch.noise.Graph
 import com.nightwatch.noise.core.RecordMode
+import com.nightwatch.noise.core.RecordingSchedule
 import com.nightwatch.noise.core.RecorderHub
 import com.nightwatch.noise.core.RecordingKind
 import com.nightwatch.noise.core.ServicePhase
@@ -37,17 +38,20 @@ import com.nightwatch.noise.server.ServerDto
 import com.nightwatch.noise.server.StartResult
 import com.nightwatch.noise.server.StatusDto
 import com.nightwatch.noise.server.StorageDto
+import com.nightwatch.noise.server.ScheduleDto
 import com.nightwatch.noise.server.WebApiDeps
 import com.nightwatch.noise.server.WebControl
 import com.nightwatch.noise.server.WebServer
 import com.nightwatch.noise.util.BatteryMonitor
 import com.nightwatch.noise.util.Fmt
 import com.nightwatch.noise.util.NetworkUtils
+import com.nightwatch.noise.util.interfaceText
 import kotlinx.coroutines.flow.update
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.time.LocalTime
 
 /**
  * Foreground-служба: держит запись, веб-сервер, wake/wifi-локи и уведомление, пока живёт.
@@ -98,6 +102,9 @@ class RecordService : Service() {
 
     private var restartRunnable: Runnable? = null
     private var stableRunnable: Runnable? = null
+    private var scheduleWasEnabled = false
+    private var closingService = false
+    private val scheduleTick = Runnable { refreshSchedule() }
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
@@ -134,6 +141,7 @@ class RecordService : Service() {
             if (intent.action == Intent.ACTION_SCREEN_ON || intent.action == Intent.ACTION_SCREEN_OFF) {
                 applyWifiLock()
             }
+            if (graph.settings.state.value.recordingSchedule.enabled) refreshSchedule()
         }
     }
 
@@ -146,11 +154,22 @@ class RecordService : Service() {
         // иначе веб-интерфейс ответил бы «Запись запущена» записи, которую система запретила
         override fun startRecording(): StartResult {
             if (!hasRecordingPermissions(graph.settings.state.value)) return StartResult.NO_PERMISSION
-            return onMainThread { remoteStart() } ?: StartResult.UNAVAILABLE
+            return onMainThread {
+                if (graph.settings.state.value.recordingSchedule.enabled) StartResult.SCHEDULE_ENABLED else remoteStart()
+            } ?: StartResult.UNAVAILABLE
         }
 
-        override fun stopRecording() {
-            mainHandler.post { handleStopRecording() }
+        override fun stopRecording(): Boolean = onMainThread {
+            if (graph.settings.state.value.recordingSchedule.enabled) false else {
+                handleStopRecording()
+                true
+            }
+        } ?: false
+
+        override fun updateSchedule(schedule: RecordingSchedule): ScheduleDto? = onMainThread {
+            if (closingService || !graph.settings.updateRecordingSchedule { schedule }) return@onMainThread null
+            refreshSchedule()
+            scheduleStatus()
         }
 
         override fun sendTestNotification(): Boolean =
@@ -170,6 +189,8 @@ class RecordService : Service() {
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
             },
             ContextCompat.RECEIVER_EXPORTED,
         )
@@ -186,27 +207,42 @@ class RecordService : Service() {
         val action = intent?.action
         val previous = tier
         val trigger = triggerOf(action, intent)
+        val scheduled = graph.settings.state.value.recordingSchedule.enabled
         // Право службы на камеру и микрофон система закрепляет в момент startForegroundService(): кто запустил
         // службу сейчас и шла ли запись до гибели процесса — решает, можно ли будет писать
-        val startsService = action == ACTION_START_RECORDING || action == ACTION_START_WEB || action == null
+        val startsService = action == ACTION_START_RECORDING || action == ACTION_START_WEB || action == ACTION_APPLY_SCHEDULE || action == null
         if (startsService && (previous == Tier.NONE || trigger != StartTrigger.SYSTEM)) {
-            val wasRecording = action == null && graph.settings.recordingDesired && !graph.settings.recordingDeferred
+            val wasRecording = action == null && (if (scheduled) graph.settings.scheduleArmed
+                else graph.settings.recordingDesired && !graph.settings.recordingDeferred)
             recordTrusted = CaptureAccess.startGrantsTrust(trigger, hub.uiVisible.value, recordTrusted, wasRecording)
         }
-        val startingCapture = action == ACTION_START_RECORDING || (action == null && graph.settings.recordingDesired)
+        val startingCapture = !scheduled && (action == ACTION_START_RECORDING || (action == null && graph.settings.recordingDesired))
         // Команда записи сама поднимает нужный тип службы. При остановке тип меняется после закрытия файла.
         if (previous == Tier.NONE && !startingCapture) {
             tier = enterForeground(Tier.WEB)
         }
 
         when (action) {
-            ACTION_START_RECORDING -> requestRecording(trigger, intent)
-            ACTION_STOP_RECORDING -> if (previous == Tier.NONE) stopServiceCompletely() else handleStopRecording()
+            ACTION_START_RECORDING -> if (scheduled) refreshSchedule() else requestRecording(trigger, intent)
+            ACTION_STOP_RECORDING -> if (previous == Tier.NONE) stopServiceCompletely() else {
+                if (scheduled) {
+                    graph.settings.updateRecordingSchedule { it.copy(enabled = false) }
+                    refreshSchedule()
+                } else handleStopRecording()
+            }
             ACTION_START_WEB -> if (!recordingDesired) startWebOnly()
-            ACTION_SETTINGS_CHANGED -> applySettings(intent?.getBooleanExtra(EXTRA_RESTART_ENGINE, false) == true)
+            ACTION_SETTINGS_CHANGED -> {
+                applySettings(intent?.getBooleanExtra(EXTRA_RESTART_ENGINE, false) == true)
+                if (scheduled) refreshSchedule()
+            }
+            ACTION_APPLY_SCHEDULE -> {
+                if (previous == Tier.NONE) startWebOnly()
+                refreshSchedule()
+            }
             ACTION_STOP_SERVICE -> stopServiceCompletely()
-            null -> if (graph.settings.recordingDesired) requestRecording(StartTrigger.RESTART, null) else startWebOnly()
+            null -> if (startingCapture) requestRecording(StartTrigger.RESTART, null) else startWebOnly()
         }
+        if (scheduled && (action == null || action == ACTION_START_WEB)) refreshSchedule()
         if (previous == Tier.NONE && tier != Tier.NONE) mainHandler.post(storageCheck)
         updateNotification()
         return START_STICKY
@@ -230,6 +266,7 @@ class RecordService : Service() {
         releaseLocks()
         BatteryMonitor.stop(this)
         hub.phase.value = ServicePhase.STOPPED
+        hub.scheduleReady.value = false
         tier = Tier.NONE
         super.onDestroy()
     }
@@ -335,6 +372,39 @@ class RecordService : Service() {
 
     // ------------------------------------------------------------------ commands (main thread)
 
+    private fun scheduleStatus(): ScheduleDto = graph.settings.state.value.recordingSchedule.let {
+        ScheduleDto(it.enabled, it.startMinute, it.endMinute, hub.scheduleReady.value)
+    }
+
+    private fun refreshSchedule() {
+        mainHandler.removeCallbacks(scheduleTick)
+        if (tier == Tier.NONE || closingService) return
+        val settings = graph.settings.state.value
+        val schedule = settings.recordingSchedule
+        val wasEnabled = scheduleWasEnabled
+        scheduleWasEnabled = schedule.enabled
+        val ready = schedule.enabled && recordTrusted && hasRecordingPermissions(settings)
+        hub.scheduleReady.value = ready
+        if (graph.settings.scheduleArmed != ready) graph.settings.scheduleArmed = ready
+        if (!schedule.enabled) {
+            if (wasEnabled) handleStopRecording()
+            return
+        }
+
+        if (ready && schedule.shouldRecord(LocalTime.now())) {
+            if (requestRecording(StartTrigger.SCHEDULE, null) != StartResult.STARTED) {
+                recordTrusted = false
+                hub.scheduleReady.value = false
+                graph.settings.scheduleArmed = false
+                handleStopRecording()
+            }
+        } else if (recordingDesired || hub.pendingAutoStart.value || graph.settings.recordingDesired) {
+            handleStopRecording()
+        }
+        mainHandler.postDelayed(scheduleTick, 60_000L - Math.floorMod(System.currentTimeMillis(), 60_000L))
+        updateNotification()
+    }
+
     /** Источник команды — из intent-экстры; без неё (например, запуск из adb) — «система», самый строгий случай. */
     private fun triggerOf(action: String?, intent: Intent?): StartTrigger {
         if (action == null) return StartTrigger.RESTART
@@ -374,7 +444,7 @@ class RecordService : Service() {
         if (!hasRecordingPermissions(settings)) {
             if (tier == Tier.NONE) tier = enterForeground(Tier.WEB)
             hub.pendingAutoStart.value = true
-            hub.lastError.value = "Нет разрешения на микрофон или камеру — откройте приложение"
+            hub.lastError.value = interfaceText("Open NightWatch and grant microphone or camera access", "Нет разрешения на микрофон или камеру — откройте приложение")
             hub.phase.value = ServicePhase.WEB_ONLY
             if (tier == Tier.RECORDING) tier = enterForeground(Tier.WEB)
             updateNotification()
@@ -505,6 +575,12 @@ class RecordService : Service() {
     }
 
     private fun stopServiceCompletely() {
+        closingService = true
+        mainHandler.removeCallbacks(scheduleTick)
+        graph.settings.scheduleArmed = false
+        if (graph.settings.state.value.recordingSchedule.enabled) {
+            graph.settings.updateRecordingSchedule { it.copy(enabled = false) }
+        }
         recordingDesired = false
         graph.settings.setRecordingRequest(desired = false)
         hub.pendingAutoStart.value = false
@@ -572,7 +648,7 @@ class RecordService : Service() {
             Log.i(TAG, "Web server listening on 0.0.0.0:$serverPort")
         } catch (t: Throwable) {
             Log.e(TAG, "Web server failed to start on port ${settings.serverPort}", t)
-            hub.serverError.value = "Порт ${settings.serverPort} недоступен: ${t.message ?: t.javaClass.simpleName}"
+            hub.serverError.value = interfaceText("Port ${settings.serverPort} is unavailable: ${t.message ?: t.javaClass.simpleName}", "Порт ${settings.serverPort} недоступен: ${t.message ?: t.javaClass.simpleName}")
         }
         mainHandler.post {
             hub.localUrl.value = NetworkUtils.serverUrl(this, settings.serverPort)
@@ -590,7 +666,7 @@ class RecordService : Service() {
         graph.cameraFraming.releaseCamera()
         val settings = graph.settings.state.value
         val canUseVideo = settings.recordMode != RecordMode.VIDEO_AUDIO || hasRecordingPermissions(settings)
-        if (!canUseVideo) hub.lastError.value = "Нет разрешения на камеру — ведётся только звук"
+        if (!canUseVideo) hub.lastError.value = interfaceText("Camera permission is missing. Recording audio only.", "Нет разрешения на камеру — ведётся только звук")
         val segmentSeconds = if (debugSegmentSeconds > 0) debugSegmentSeconds else settings.segmentMinutes * 60
         storage.limitPolicy = settings.storageLimit
         runCatching { storage.scan() }.onFailure { Log.w(TAG, "Storage scan failed", it) }
@@ -659,7 +735,7 @@ class RecordService : Service() {
         val settings = graph.settings.state.value
         if (consecutiveFailures >= FAILURES_BEFORE_AUDIO_ONLY && !videoDisabled && settings.recordMode == RecordMode.VIDEO_AUDIO) {
             videoDisabled = true
-            hub.lastError.value = "Видео не завелось после $consecutiveFailures попыток — ведётся только звук (${cause.message})"
+            hub.lastError.value = interfaceText("Video failed after $consecutiveFailures attempts. Recording audio only (${cause.message}).", "Видео не завелось после $consecutiveFailures попыток — ведётся только звук (${cause.message})")
         }
         hub.phase.value = ServicePhase.WEB_ONLY
         hub.retryAt.value = System.currentTimeMillis() + delay
@@ -747,46 +823,62 @@ class RecordService : Service() {
         val spec = when {
             recording -> {
                 val mode = when (activeKind ?: if (settings.recordMode == RecordMode.VIDEO_AUDIO) RecordingKind.VIDEO else RecordingKind.AUDIO) {
-                    RecordingKind.VIDEO -> "видео + звук"
-                    RecordingKind.AUDIO -> "только звук"
+                    RecordingKind.VIDEO -> interfaceText("video + audio", "видео + звук")
+                    RecordingKind.AUDIO -> interfaceText("audio only", "только звук")
                 }
                 val peak = lastPeakText?.takeIf { System.currentTimeMillis() - lastPeakAt < PEAK_HIGHLIGHT_MS }
                 Notifications.Spec(
-                    title = if (phase == ServicePhase.RECORDING) "Идётся запись · $mode" else "Запись · подготовка…",
+                    title = if (phase == ServicePhase.RECORDING) interfaceText("Recording · $mode", "Идётся запись · $mode") else interfaceText("Preparing to record…", "Запись · подготовка…"),
                     text = listOfNotNull(
-                        hub.currentFile.value ?: "Сегмент ${settings.segmentMinutes} мин",
-                        peak?.let { "Последний пик: $it" },
+                        hub.currentFile.value ?: interfaceText("${settings.segmentMinutes} min segment", "Сегмент ${settings.segmentMinutes} мин"),
+                        peak?.let { interfaceText("Latest peak: $it", "Последний пик: $it") },
                     ).joinToString("\n"),
                     recording = true,
-                    actions = listOf(Notifications.Action("Стоп", ACTION_STOP_RECORDING)),
+                    actions = listOf(Notifications.Action(
+                        if (settings.recordingSchedule.enabled) interfaceText("Disable schedule", "Отключить расписание")
+                        else interfaceText("Stop", "Стоп"), ACTION_STOP_RECORDING)),
                 )
             }
             hub.retryAt.value != null -> Notifications.Spec(
-                title = "Ошибка записи — повтор через " +
-                    (((hub.retryAt.value ?: System.currentTimeMillis()) - System.currentTimeMillis()) / 1000).coerceAtLeast(1) + " с",
-                text = hub.lastError.value ?: "Камера или кодек не ответили",
+                title = interfaceText("Recording failed. Retrying in ", "Ошибка записи — повтор через ") +
+                    (((hub.retryAt.value ?: System.currentTimeMillis()) - System.currentTimeMillis()) / 1000).coerceAtLeast(1) + interfaceText(" s", " с"),
+                text = hub.lastError.value ?: interfaceText("Camera or encoder unresponsive", "Камера или кодек не ответили"),
                 recording = false,
                 actions = listOf(
-                    Notifications.Action("Остановить", ACTION_STOP_RECORDING),
+                    Notifications.Action(interfaceText("Stop", "Остановить"), ACTION_STOP_RECORDING),
                 ),
             )
             hub.pendingAutoStart.value -> Notifications.Spec(
-                title = "Запись заблокирована системой",
-                text = "Android не даёт камеру и микрофон в фоне. Откройте приложение или нажмите «Продолжить запись»",
+                title = interfaceText("Android blocked recording", "Запись заблокирована системой"),
+                text = interfaceText("Open NightWatch or tap Resume recording to grant camera and microphone access.", "Android не даёт камеру и микрофон в фоне. Откройте приложение или нажмите «Продолжить запись»"),
                 recording = false,
                 alerting = true,
                 actions = listOf(
-                    Notifications.Action("Продолжить запись", ACTION_START_RECORDING),
-                    Notifications.Action("Закрыть", ACTION_STOP_SERVICE),
+                    Notifications.Action(interfaceText("Resume recording", "Продолжить запись"), ACTION_START_RECORDING),
+                    Notifications.Action(interfaceText("Close", "Закрыть"), ACTION_STOP_SERVICE),
                 ),
             )
+            settings.recordingSchedule.enabled -> {
+                val schedule = settings.recordingSchedule
+                val ready = hub.scheduleReady.value
+                val window = "${Fmt.minuteOfDay(schedule.startMinute)}–${Fmt.minuteOfDay(schedule.endMinute)}"
+                Notifications.Spec(
+                    title = if (ready) interfaceText("Daily recording · $window", "Запись ежедневно · $window")
+                        else interfaceText("Activate the recording schedule", "Активируйте расписание записи"),
+                    text = if (ready) interfaceText("Waiting for the next recording window", "Ожидание следующего окна записи")
+                        else interfaceText("Open NightWatch on the recording phone to give Android access to the camera and microphone.",
+                            "Откройте NightWatch на записывающем телефоне, чтобы Android разрешил доступ к камере и микрофону."),
+                    recording = false,
+                    alerting = !ready,
+                )
+            }
             else -> Notifications.Spec(
-                title = "Веб-архив активен · запись остановлена",
-                text = hub.localUrl.value?.let { "$it\nНажмите, чтобы открыть приложение" } ?: "Wi-Fi-сеть недоступна",
+                title = interfaceText("Web archive running · recording stopped", "Веб-архив активен · запись остановлена"),
+                text = hub.localUrl.value?.let { interfaceText("$it\nTap to open NightWatch", "$it\nНажмите, чтобы открыть приложение") } ?: interfaceText("Wi-Fi unavailable", "Wi-Fi-сеть недоступна"),
                 recording = false,
                 actions = listOf(
-                    Notifications.Action("Старт записи", ACTION_START_RECORDING),
-                    Notifications.Action("Закрыть", ACTION_STOP_SERVICE),
+                    Notifications.Action(interfaceText("Start recording", "Старт записи"), ACTION_START_RECORDING),
+                    Notifications.Action(interfaceText("Close", "Закрыть"), ACTION_STOP_SERVICE),
                 ),
             )
         }
@@ -821,6 +913,7 @@ class RecordService : Service() {
             segmentStartedAt = hub.segmentStartedAt.value,
             segmentDurationSec = hub.segmentDurationSec.value.takeIf { it > 0 } ?: settings.segmentMinutes * 60,
             blockedBySystem = hub.pendingAutoStart.value,
+            schedule = scheduleStatus(),
             audioSource = hub.audioSource.value,
             videoInfo = hub.videoInfo.value,
             noiseDbFs = hub.noiseDb.value,
@@ -872,6 +965,7 @@ class RecordService : Service() {
         const val ACTION_STOP_RECORDING = "com.nightwatch.noise.action.STOP_RECORDING"
         const val ACTION_STOP_SERVICE = "com.nightwatch.noise.action.STOP_SERVICE"
         const val ACTION_START_WEB = "com.nightwatch.noise.action.START_WEB"
+        const val ACTION_APPLY_SCHEDULE = "com.nightwatch.noise.action.APPLY_SCHEDULE"
         const val ACTION_SETTINGS_CHANGED = "com.nightwatch.noise.action.SETTINGS_CHANGED"
         const val EXTRA_RESTART_ENGINE = "restart_engine"
         /** Источник команды «записывать» — имя [StartTrigger]; от него зависит право службы на камеру и микрофон. */
@@ -886,8 +980,8 @@ class RecordService : Service() {
         private const val STORAGE_WARNING_RESET_BYTES = STORAGE_WARNING_BYTES + 256L * 1024 * 1024
         private const val STORAGE_PUSH_RETRY_MS = 5 * 60_000L
         private const val MAIN_SYNC_TIMEOUT_MS = 3_000L
-        private const val BLOCKED_MESSAGE =
-            "Android не даёт камеру и микрофон в фоне — откройте приложение или нажмите «Продолжить запись» в уведомлении"
+        private val BLOCKED_MESSAGE get() =
+            interfaceText("Open NightWatch or tap Resume recording in the notification to grant access.", "Android не даёт камеру и микрофон в фоне — откройте приложение или нажмите «Продолжить запись» в уведомлении")
         private const val PEAK_HIGHLIGHT_MS = 60_000L
         private const val RESTART_BASE_MS = 5_000L
         private const val RESTART_MAX_MS = 120_000L

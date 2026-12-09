@@ -1,22 +1,30 @@
 package com.nightwatch.noise.core
 
-enum class RecordMode(val title: String) {
-    VIDEO_AUDIO("Видео + звук"),
-    AUDIO_ONLY("Только звук"),
+import com.nightwatch.noise.util.interfaceText
+
+enum class RecordMode(private val english: String, private val russian: String) {
+    VIDEO_AUDIO("Video + audio", "Видео + звук"),
+    AUDIO_ONLY("Audio only", "Только звук");
+
+    val title: String get() = interfaceText(english, russian)
 }
 
-enum class CameraFacing(val title: String) {
-    BACK("Основная"),
-    FRONT("Фронтальная"),
+enum class CameraFacing(private val english: String, private val russian: String) {
+    BACK("Rear", "Основная"),
+    FRONT("Front", "Фронтальная");
+
+    val title: String get() = interfaceText(english, russian)
 }
 
 /** Лимит архива: доля диска либо фиксированный объём. */
-enum class StorageLimit(val title: String) {
-    AUTO_80("80% диска"),
-    GB_4("4 ГБ"),
-    GB_8("8 ГБ"),
-    GB_16("16 ГБ"),
-    GB_32("32 ГБ");
+enum class StorageLimit(private val english: String, private val russian: String) {
+    AUTO_80("80% of storage", "80% диска"),
+    GB_4("4 GB", "4 ГБ"),
+    GB_8("8 GB", "8 ГБ"),
+    GB_16("16 GB", "16 ГБ"),
+    GB_32("32 GB", "32 ГБ");
+
+    val title: String get() = interfaceText(english, russian)
 
     fun limitBytes(totalBytes: Long): Long = when (this) {
         AUTO_80 -> totalBytes / 10 * 8
@@ -27,10 +35,12 @@ enum class StorageLimit(val title: String) {
     }
 }
 
-enum class NtfyPriority(val wire: String, val value: Int, val title: String) {
-    DEFAULT("default", 3, "Обычный"),
-    HIGH("high", 4, "Высокий"),
-    URGENT("urgent", 5, "Срочный"),
+enum class NtfyPriority(val wire: String, val value: Int, private val english: String, private val russian: String) {
+    DEFAULT("default", 3, "Normal", "Обычный"),
+    HIGH("high", 4, "High", "Высокий"),
+    URGENT("urgent", 5, "Urgent", "Срочный");
+
+    val title: String get() = interfaceText(english, russian)
 }
 
 enum class ServicePhase {
@@ -43,7 +53,9 @@ enum class ServicePhase {
     STOPPING,
 }
 
-enum class RecordingKind(val extension: String, val contentType: String, val title: String) {
-    VIDEO("mp4", "video/mp4", "Видео + звук"),
-    AUDIO("m4a", "audio/mp4", "Только звук"),
+enum class RecordingKind(val extension: String, val contentType: String, private val mode: RecordMode) {
+    VIDEO("mp4", "video/mp4", RecordMode.VIDEO_AUDIO),
+    AUDIO("m4a", "audio/mp4", RecordMode.AUDIO_ONLY);
+
+    val title: String get() = mode.title
 }

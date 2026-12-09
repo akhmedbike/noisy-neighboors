@@ -17,6 +17,11 @@ class BootReceiver : BroadcastReceiver() {
         val action = intent.action
         if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val settings = App.graph(context).settings
+        if (settings.state.value.recordingSchedule.enabled) {
+            settings.scheduleArmed = false
+            RecorderControl.send(context, RecordService.ACTION_START_WEB)
+            return
+        }
         val resumeRecording = settings.recordingDesired
         if (!resumeRecording && !settings.state.value.autoStartOnBoot) return
         if (resumeRecording) RecorderControl.resumeAfterSystemStart(context) else RecorderControl.send(context, RecordService.ACTION_START_WEB)

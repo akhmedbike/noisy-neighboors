@@ -3,10 +3,12 @@ package com.nightwatch.noise.server
 import com.nightwatch.noise.InMemoryRecordingStore
 import com.nightwatch.noise.core.NoiseEventRecord
 import com.nightwatch.noise.core.RecordingKind
+import com.nightwatch.noise.core.RecordingSchedule
 import com.nightwatch.noise.storage.CircularStorageManager
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
@@ -194,13 +196,13 @@ class WebApiTest {
         assertEquals(1, control.stopCalls)
         val notificationTest = client.post("api/ntfy/test")
         assertEquals(HttpStatusCode.OK, notificationTest.status)
-        assertTrue(notificationTest.bodyAsText().contains("Проверка ntfy запущена"))
+        assertTrue(notificationTest.bodyAsText().contains("ntfy test started"))
         assertEquals(1, control.testCalls)
 
         control.startResult = StartResult.NO_PERMISSION
         val rejected = client.post("api/record/start")
         assertEquals(HttpStatusCode.Conflict, rejected.status)
-        assertTrue(rejected.bodyAsText().contains("Не удалось запустить"))
+        assertTrue(rejected.bodyAsText().contains("Could not start recording"))
     }
 
     @Test
@@ -211,7 +213,7 @@ class WebApiTest {
         val blocked = client.post("api/record/start")
         assertEquals(HttpStatusCode.Conflict, blocked.status)
         val body = jsonObject(blocked.bodyAsText())
-        assertTrue(body.getValue("error").jsonPrimitive.content.contains("Запись отложена"))
+        assertTrue(body.getValue("error").jsonPrimitive.content.contains("Android blocked"))
         assertFalse(body.containsKey("ok"))
 
         control.startResult = StartResult.UNAVAILABLE
@@ -308,11 +310,33 @@ class WebApiTest {
         assertEquals(HttpStatusCode.Unauthorized, client.get("api/status") { header(HttpHeaders.Cookie, cookie) }.status)
     }
 
+    @Test
+    fun scheduleUpdateRequiresArchiveAuthAndValidTimes() = withApp {
+        pin = "1234"
+        suspend fun submit(body: String, authenticated: Boolean) = client.put("/api/schedule") {
+            if (authenticated) header(HttpHeaders.Authorization, basic("viewer", pin))
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+        val valid = """{"enabled":true,"startMinute":1380,"endMinute":420}"""
+        assertEquals(HttpStatusCode.Unauthorized, submit(valid, false).status)
+        assertEquals(HttpStatusCode.BadRequest, submit("""{"enabled":true,"startMinute":1440,"endMinute":420}""", true).status)
+        assertEquals(HttpStatusCode.BadRequest, submit("""{"enabled":true,"startMinute":420,"endMinute":420}""", true).status)
+        assertEquals(0, control.scheduleUpdates)
+
+        val saved = submit(valid, true)
+        assertEquals(HttpStatusCode.OK, saved.status)
+        assertEquals(ScheduleDto(true, 1380, 420, true), json.decodeFromString<ScheduleDto>(saved.bodyAsText()))
+        assertEquals(1, control.scheduleUpdates)
+    }
+
     private class FakeControl : WebControl {
         var statusCalls = 0
         var startCalls = 0
         var stopCalls = 0
         var testCalls = 0
+        var scheduleUpdates = 0
 
         @Volatile
         var startResult = StartResult.STARTED
@@ -344,8 +368,14 @@ class WebApiTest {
             return startResult
         }
 
-        override fun stopRecording() {
+        override fun stopRecording(): Boolean {
             stopCalls++
+            return true
+        }
+
+        override fun updateSchedule(schedule: RecordingSchedule): ScheduleDto {
+            scheduleUpdates++
+            return ScheduleDto(schedule.enabled, schedule.startMinute, schedule.endMinute, true)
         }
 
         override fun sendTestNotification(): Boolean {

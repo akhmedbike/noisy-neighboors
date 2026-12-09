@@ -12,6 +12,7 @@ object Fmt {
     fun time(ms: Long): String = timeFormat.get()!!.format(Date(ms))
     fun dateTime(ms: Long): String = dateTimeFormat.get()!!.format(Date(ms))
     fun date(ms: Long): String = dateFormat.get()!!.format(Date(ms))
+    fun minuteOfDay(minute: Int): String = String.format(Locale.ROOT, "%02d:%02d", minute / 60, minute % 60)
 
     fun duration(ms: Long): String {
         val totalSec = (ms / 1000).coerceAtLeast(0)
@@ -22,8 +23,8 @@ object Fmt {
     }
 
     fun bytes(v: Long): String {
-        if (v < 1024) return "$v Б"
-        val units = arrayOf("КБ", "МБ", "ГБ", "ТБ")
+        if (v < 1024) return "$v ${interfaceText("B", "Б")}"
+        val units = interfaceText("KB MB GB TB", "КБ МБ ГБ ТБ").split(' ')
         var value = v.toDouble() / 1024
         var i = 0
         while (value >= 1024 && i < units.lastIndex) {

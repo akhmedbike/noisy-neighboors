@@ -31,6 +31,7 @@ data class StorageUsage(
  */
 class RecorderHub {
     val phase = MutableStateFlow(ServicePhase.STOPPED)
+    val scheduleReady = MutableStateFlow(false)
     val currentFile = MutableStateFlow<String?>(null)
     val segmentStartedAt = MutableStateFlow<Long?>(null)
 

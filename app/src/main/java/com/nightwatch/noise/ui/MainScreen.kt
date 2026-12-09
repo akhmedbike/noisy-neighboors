@@ -80,6 +80,7 @@ import com.nightwatch.noise.ui.theme.Alert
 import com.nightwatch.noise.ui.theme.Ok
 import com.nightwatch.noise.ui.theme.RecordingDot
 import com.nightwatch.noise.util.Fmt
+import com.nightwatch.noise.util.interfaceText
 import kotlinx.coroutines.delay
 
 /** Главный экран: статус записи, адрес веб-архива с QR-кодом, уровень шума, питание. */
@@ -87,6 +88,7 @@ import kotlinx.coroutines.delay
 fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val phase by vm.phase.collectAsStateWithLifecycle()
+    val scheduleReady by vm.scheduleReady.collectAsStateWithLifecycle()
     val currentFile by vm.currentFile.collectAsStateWithLifecycle()
     val segmentStartedAt by vm.segmentStartedAt.collectAsStateWithLifecycle()
     val segmentDurationSec by vm.segmentDurationSec.collectAsStateWithLifecycle()
@@ -132,7 +134,7 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () 
             Column(Modifier.weight(1f)) {
                 Text("NightWatch", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    "Круглосуточный регистратор шума",
+                    interfaceText("Overnight noise recorder", "Круглосуточный регистратор шума"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -146,7 +148,7 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () 
                 )
             }
             IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Default.Settings, contentDescription = "Настройки", tint = MaterialTheme.colorScheme.onSurface)
+                Icon(Icons.Default.Settings, contentDescription = interfaceText("Settings", "Настройки"), tint = MaterialTheme.colorScheme.onSurface)
             }
         }
 
@@ -159,7 +161,18 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () 
             retryAt = retryAt,
         )
 
-        Button(
+        if (settings.recordingSchedule.enabled) {
+            val schedule = settings.recordingSchedule
+            val window = "${Fmt.minuteOfDay(schedule.startMinute)}–${Fmt.minuteOfDay(schedule.endMinute)}"
+            Text(interfaceText("Daily recording · $window", "Запись ежедневно · $window"))
+            OutlinedButton(
+                onClick = if (scheduleReady) onOpenSettings else vm::requestRecordingStart,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (scheduleReady) interfaceText("Edit schedule", "Настроить расписание")
+                    else interfaceText("Activate schedule", "Активировать расписание"))
+            }
+        } else Button(
             onClick = { vm.toggleRecording() },
             enabled = !busy,
             modifier = Modifier
@@ -189,10 +202,10 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () 
             Spacer(Modifier.width(10.dp))
             Text(
                 when {
-                    phase == ServicePhase.RECORDING -> "Остановить запись"
-                    phase == ServicePhase.STOPPING -> "Остановка…"
-                    phase == ServicePhase.STARTING -> "Запуск…"
-                    else -> "Начать запись"
+                    phase == ServicePhase.RECORDING -> interfaceText("Stop recording", "Остановить запись")
+                    phase == ServicePhase.STOPPING -> interfaceText("Stopping…", "Остановка…")
+                    phase == ServicePhase.STARTING -> interfaceText("Starting…", "Запуск…")
+                    else -> interfaceText("Start recording", "Начать запись")
                 },
                 fontWeight = FontWeight.SemiBold,
             )
@@ -208,28 +221,28 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () 
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Превью камеры") }
-            if (previewDenied) Text("Разрешите NightWatch доступ к камере в настройках Android.")
+            ) { Text(interfaceText("Camera preview", "Превью камеры")) }
+            if (previewDenied) Text(interfaceText("Allow NightWatch to use the camera in Android settings.", "Разрешите NightWatch доступ к камере в настройках Android."))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onBlackScreen, modifier = Modifier.weight(1f)) {
-                Text("Чёрный экран")
+                Text(interfaceText("Black screen", "Чёрный экран"))
             }
-            if (phase == ServicePhase.WEB_ONLY && retryAt == null) {
+            if (phase == ServicePhase.WEB_ONLY && retryAt == null && !settings.recordingSchedule.enabled) {
                 OutlinedButton(onClick = { vm.stopService() }, modifier = Modifier.weight(1f)) {
-                    Text("Остановить службу")
+                    Text(interfaceText("Stop service", "Остановить службу"))
                 }
             }
         }
         if (pending) {
             Text(
-                "Android не даёт камеру и микрофон службе, запущенной из фона (после перезагрузки или обновления). " +
-                    "Приложение открыто — запись можно продолжить.",
+                interfaceText("Android has restricted camera and microphone access after a restart or update. ", "Android не даёт камеру и микрофон службе, запущенной из фона (после перезагрузки или обновления). ") +
+                    interfaceText("You can resume recording from this screen.", "Приложение открыто — запись можно продолжить."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Button(onClick = { vm.requestRecordingStart() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text("Продолжить запись — разрешить камеру и микрофон")
+                Text(interfaceText("Grant camera and microphone access", "Продолжить запись — разрешить камеру и микрофон"))
             }
         }
 
@@ -245,7 +258,7 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () 
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Уровень шума",
+                        interfaceText("Noise level", "Уровень шума"),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -260,15 +273,15 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () 
                 }
                 NoiseMeter(levelDb = noiseDb, thresholdDb = settings.noiseThresholdDb)
                 Text(
-                    "Порог: ${Fmt.db(settings.noiseThresholdDb.toFloat())} · источник: ${audioSource ?: "—"}",
+                    interfaceText("Threshold: ${Fmt.db(settings.noiseThresholdDb.toFloat())} · source: ${audioSource ?: "—"}", "Порог: ${Fmt.db(settings.noiseThresholdDb.toFloat())} · источник: ${audioSource ?: "—"}"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val event = lastEvent
                 if (event != null) {
-                    val pushed = if (event.notified) " · push отправлен" else ""
+                    val pushed = if (event.notified) interfaceText(" · notification sent", " · push отправлен") else ""
                     Text(
-                        "Последний пик: ${Fmt.time(event.peakAt)} · ${Fmt.db(event.peakDb)}$pushed",
+                        interfaceText("Latest peak: ${Fmt.time(event.peakAt)} · ${Fmt.db(event.peakDb)}$pushed", "Последний пик: ${Fmt.time(event.peakAt)} · ${Fmt.db(event.peakDb)}$pushed"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -277,8 +290,8 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () 
         }
 
         InfoRow("ntfy", ntfyStatus(ntfy, settings.ntfyEnabled))
-        InfoRow("Питание", powerStatus(battery))
-        InfoRow("Хранилище", storageText(storage, settings.storageLimit.title))
+        InfoRow(interfaceText("Power", "Питание"), powerStatus(battery))
+        InfoRow(interfaceText("Storage", "Хранилище"), storageText(storage, settings.storageLimit.title))
 
         if (!batteryOptimized) {
             Card(
@@ -286,22 +299,22 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onBlackScreen: () 
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1500)),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Фоновая работа ограничена", style = MaterialTheme.typography.titleSmall, color = Accent)
+                    Text(interfaceText("Background activity is restricted", "Фоновая работа ограничена"), style = MaterialTheme.typography.titleSmall, color = Accent)
                     Text(
-                        "Оптимизация батареи может усыпить запись и оборвать веб-архив, когда экран погашен. " +
-                            "Разрешите приложению работать без ограничений — это критично для круглосуточной записи.",
+                        interfaceText("Battery optimization can interrupt recording and the web archive when the screen is off. ", "Оптимизация батареи может усыпить запись и оборвать веб-архив, когда экран погашен. ") +
+                            interfaceText("Allow unrestricted background activity for continuous recording.", "Разрешите приложению работать без ограничений — это критично для круглосуточной записи."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button(onClick = { activity?.let(vm::requestIgnoreBatteryOptimizations) }) {
-                        Text("Исключить из оптимизации батареи")
+                        Text(interfaceText("Allow unrestricted battery use", "Исключить из оптимизации батареи"))
                     }
                 }
             }
         }
 
         Text(
-            "Записи: ${vm.recordingsDirectory.absolutePath}",
+            interfaceText("Recordings: ${vm.recordingsDirectory.absolutePath}", "Записи: ${vm.recordingsDirectory.absolutePath}"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -335,11 +348,11 @@ private fun StatusCard(
     val segmentMs = (if (segmentDurationSec > 0) segmentDurationSec else segmentMinutes * 60) * 1000f
     val recording = phase == ServicePhase.RECORDING
     val title = when (phase) {
-        ServicePhase.STOPPED -> "Запись остановлена"
-        ServicePhase.WEB_ONLY -> if (retryAt != null) "Перезапуск записи…" else "Запись остановлена"
-        ServicePhase.STARTING -> "Запуск записи…"
-        ServicePhase.RECORDING -> "Идёт запись"
-        ServicePhase.STOPPING -> "Остановка записи…"
+        ServicePhase.STOPPED -> interfaceText("Recording stopped", "Запись остановлена")
+        ServicePhase.WEB_ONLY -> if (retryAt != null) interfaceText("Restarting recording…", "Перезапуск записи…") else interfaceText("Recording stopped", "Запись остановлена")
+        ServicePhase.STARTING -> interfaceText("Starting recording…", "Запуск записи…")
+        ServicePhase.RECORDING -> interfaceText("Recording", "Идёт запись")
+        ServicePhase.STOPPING -> interfaceText("Stopping recording…", "Остановка записи…")
     }
     val transition = rememberInfiniteTransition(label = "recBlink")
     val blink by transition.animateFloat(
@@ -387,21 +400,21 @@ private fun StatusCard(
                 )
             }
             Text(
-                currentFile ?: "Сегмент по $segmentMinutes мин",
+                currentFile ?: interfaceText("$segmentMinutes min per segment", "Сегмент по $segmentMinutes мин"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (recording && segmentStartedAt != null) {
                 Text(
-                    "В текущем сегменте: ${Fmt.duration(now - segmentStartedAt)}",
+                    interfaceText("Current segment: ${Fmt.duration(now - segmentStartedAt)}", "В текущем сегменте: ${Fmt.duration(now - segmentStartedAt)}"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (retryAt != null) {
                 Text(
-                    "Повторная попытка через ${((retryAt - now) / 1000).coerceAtLeast(1)} с",
+                    interfaceText("Retrying in ${((retryAt - now) / 1000).coerceAtLeast(1)} s", "Повторная попытка через ${((retryAt - now) / 1000).coerceAtLeast(1)} с"),
                     style = MaterialTheme.typography.bodySmall,
                     color = Accent,
                 )
@@ -424,13 +437,13 @@ private fun UrlCard(url: String?, onCopy: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Веб-архив в локальной сети",
+                interfaceText("Web archive on your network", "Веб-архив в локальной сети"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             SelectionContainer {
                 Text(
-                    url ?: "Wi-Fi не подключён",
+                    url ?: interfaceText("Wi-Fi disconnected", "Wi-Fi не подключён"),
                     style = MaterialTheme.typography.headlineSmall,
                     fontFamily = FontFamily.Monospace,
                     color = if (url != null) {
@@ -444,12 +457,12 @@ private fun UrlCard(url: String?, onCopy: () -> Unit) {
             if (url != null) {
                 QrCodeImage(content = url, size = 176.dp)
                 Text(
-                    "Отсканируйте с другого телефона или откройте на компьютере в той же Wi-Fi-сети",
+                    interfaceText("Scan with another phone or open on a computer on the same Wi-Fi network", "Отсканируйте с другого телефона или откройте на компьютере в той же Wi-Fi-сети"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
-                TextButton(onClick = onCopy) { Text("Скопировать адрес") }
+                TextButton(onClick = onCopy) { Text(interfaceText("Copy address", "Скопировать адрес")) }
             }
         }
     }
@@ -536,24 +549,24 @@ private fun meterFraction(levelDb: Float?): Float =
 internal fun powerStatus(b: BatteryState): String {
     val level = if (b.level >= 0) "${b.level}%" else "—"
     val source = when {
-        b.acPlugged -> "заряжается · от сети"
-        b.usbPlugged -> "заряжается · USB"
-        b.charging -> "заряжается"
-        else -> "от батареи"
+        b.acPlugged -> interfaceText("charging · AC power", "заряжается · от сети")
+        b.usbPlugged -> interfaceText("charging · USB", "заряжается · USB")
+        b.charging -> interfaceText("charging", "заряжается")
+        else -> interfaceText("on battery", "от батареи")
     }
     return "$level · $source"
 }
 
 internal fun ntfyStatus(state: NtfyState, enabled: Boolean): String = when {
-    !enabled -> "выключен"
-    state.lastError != null -> "активен · ошибка: ${state.lastError}"
-    state.lastSuccessAt != null -> "активен · последний push в ${Fmt.time(state.lastSuccessAt)}"
-    state.sending -> "активен · отправка…"
-    else -> "активен · push ещё не отправлялся"
+    !enabled -> interfaceText("off", "выключен")
+    state.lastError != null -> interfaceText("on · error: ${state.lastError}", "активен · ошибка: ${state.lastError}")
+    state.lastSuccessAt != null -> interfaceText("on · last push at ${Fmt.time(state.lastSuccessAt)}", "активен · последний push в ${Fmt.time(state.lastSuccessAt)}")
+    state.sending -> interfaceText("on · sending…", "активен · отправка…")
+    else -> interfaceText("on · no push sent yet", "активен · push ещё не отправлялся")
 }
 
 private fun storageText(usage: StorageUsage?, limitTitle: String): String {
     if (usage == null) return "—"
-    return "Архив ${Fmt.bytes(usage.archiveBytes)} из ${Fmt.bytes(usage.limitBytes)} ($limitTitle) · " +
-        "свободно ${Fmt.bytes(usage.freeBytes)} · записей: ${usage.recordingCount}"
+    return interfaceText("Archive ${Fmt.bytes(usage.archiveBytes)} of ${Fmt.bytes(usage.limitBytes)} ($limitTitle) · ", "Архив ${Fmt.bytes(usage.archiveBytes)} из ${Fmt.bytes(usage.limitBytes)} ($limitTitle) · ") +
+        interfaceText("${Fmt.bytes(usage.freeBytes)} free · recordings: ${usage.recordingCount}", "свободно ${Fmt.bytes(usage.freeBytes)} · записей: ${usage.recordingCount}")
 }

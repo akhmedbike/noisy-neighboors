@@ -18,6 +18,7 @@ data class Settings(
     val serverPort: Int = 8080,
     val serverPin: String = "",
     val autoStartOnBoot: Boolean = true,
+    val recordingSchedule: RecordingSchedule = RecordingSchedule(),
     val ntfyEnabled: Boolean = false,
     val ntfyServerUrl: String = "https://ntfy.sh",
     val ntfyTopic: String = "",
@@ -57,6 +58,27 @@ class AppSettings(context: Context) {
     val recordingDeferred: Boolean
         get() = prefs.getBoolean(KEY_RECORDING_DEFERRED, false)
 
+    /** Используется только при START_STICKY; после перезагрузки доверие нужно получить заново. */
+    var scheduleArmed: Boolean
+        get() = prefs.getBoolean(KEY_SCHEDULE_ARMED, false)
+        set(value) { prefs.edit().putBoolean(KEY_SCHEDULE_ARMED, value).commit() }
+
+    @Synchronized
+    fun updateRecordingSchedule(transform: (RecordingSchedule) -> RecordingSchedule): Boolean {
+        val current = _state.value.recordingSchedule
+        val schedule = transform(current)
+        if (!schedule.isValid()) return false
+        if (schedule == current) return true
+        // Веб-интерфейс подтверждает обновление, только когда оно переживёт гибель процесса.
+        val saved = prefs.edit()
+            .putBoolean(KEY_SCHEDULE_ENABLED, schedule.enabled)
+            .putInt(KEY_SCHEDULE_START, schedule.startMinute)
+            .putInt(KEY_SCHEDULE_END, schedule.endMinute)
+            .commit()
+        if (saved) _state.value = _state.value.copy(recordingSchedule = schedule)
+        return saved
+    }
+
     fun setRecordingRequest(desired: Boolean, deferred: Boolean = false) {
         prefs.edit()
             .putBoolean(KEY_RECORDING_DESIRED, desired)
@@ -72,6 +94,7 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_LOW_STORAGE_PUSH_DELIVERED, false)
         set(value) = prefs.edit().putBoolean(KEY_LOW_STORAGE_PUSH_DELIVERED, value).apply()
 
+    @Synchronized
     fun update(transform: (Settings) -> Settings) {
         val next = transform(_state.value)
         prefs.edit()
@@ -111,6 +134,11 @@ class AppSettings(context: Context) {
             serverPort = p.getInt(KEY_PORT, 8080).coerceIn(1024, 65535),
             serverPin = p.getString(KEY_PIN, "").orEmpty(),
             autoStartOnBoot = p.getBoolean(KEY_AUTO_BOOT, true),
+            recordingSchedule = RecordingSchedule(
+                enabled = p.getBoolean(KEY_SCHEDULE_ENABLED, false),
+                startMinute = p.getInt(KEY_SCHEDULE_START, 23 * 60),
+                endMinute = p.getInt(KEY_SCHEDULE_END, 7 * 60),
+            ).let { if (it.isValid()) it else RecordingSchedule() },
             ntfyEnabled = p.getBoolean(KEY_NTFY_ENABLED, false),
             ntfyServerUrl = p.getString(KEY_NTFY_URL, "https://ntfy.sh").orEmpty(),
             ntfyTopic = p.getString(KEY_NTFY_TOPIC, "").orEmpty(),
@@ -142,6 +170,10 @@ class AppSettings(context: Context) {
         const val KEY_PORT = "server_port"
         const val KEY_PIN = "server_pin"
         const val KEY_AUTO_BOOT = "auto_start_on_boot"
+        const val KEY_SCHEDULE_ARMED = "schedule_armed"
+        const val KEY_SCHEDULE_ENABLED = "schedule_enabled"
+        const val KEY_SCHEDULE_START = "schedule_start_minute"
+        const val KEY_SCHEDULE_END = "schedule_end_minute"
         const val KEY_NTFY_ENABLED = "ntfy_enabled"
         const val KEY_NTFY_URL = "ntfy_url"
         const val KEY_NTFY_TOPIC = "ntfy_topic"

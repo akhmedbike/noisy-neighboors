@@ -25,6 +25,14 @@ NightWatch превращает запасной Android-телефон в но�
 
 Чтобы настроить кадр, откройте **Превью камеры** на главном экране в режиме «Видео + звук». Закройте превью и нажмите **Начать запись**.
 
+### Ежедневная запись по расписанию
+
+На записывающем телефоне откройте **Настройки → Расписание записи**. Установите начало и окончание, включите расписание и при необходимости нажмите **Активировать расписание**, чтобы выдать разрешения Android. Например, **23:00–07:00** означает запись с 23:00 до 07:00 следующего дня, каждый день по местному времени этого телефона.
+
+В веб-архиве откройте **Расписание записи**, измените время или выключите расписание и нажмите **Сохранить расписание**. Пока расписание включено, запуском и остановкой управляет оно. Между сеансами веб-архив остаётся доступным, если веб-сервер включён. После перезагрузки или обновления APK снова откройте NightWatch на записывающем телефоне для доступа к камере и микрофону. [Ограничения фонового запуска Android](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)
+
+NightWatch использует русский интерфейс при русском языке системы, для остальных языков — английский. Веб-архив выбирает язык по настройкам браузера.
+
 Архив циклический. Когда он превышает заданный лимит или на накопителе остаётся меньше 512 МБ, NightWatch удаляет самые старые незащищённые сегменты. Если запись важна, скачайте её или отметьте звёздочкой в веб-архиве.
 
 ### Тишина и планы на обновление
@@ -55,6 +63,14 @@ Starting with NightWatch 1.0.2, ntfy displays the title **“NightWatch: мал�
 For **401**, check that the token is valid and was issued by the same ntfy server you entered in NightWatch. Version 1.0.3 accepts a bare token or a pasted `Bearer` value. For **403**, check that the account can publish to the topic. [Creating an ntfy access token](https://docs.ntfy.sh/publish/#access-tokens)
 
 To frame the shot, open **Camera preview** (`Превью камеры`) on the main screen in video-and-audio mode. Close the preview and tap **Start recording** (`Начать запись`).
+
+### Daily recording schedule
+
+On the recording phone, go to **Settings → Recording schedule**. Set the start and stop times, turn on the schedule, and tap **Activate schedule** if Android permissions are needed. For example, **23:00–07:00** records from 11 p.m. to 7 a.m. the next day, every day in the recording phone’s local time.
+
+Open **Recording schedule** in the web archive to adjust the times or turn off the schedule, then tap **Save schedule**. While enabled, the schedule controls recording. The web archive stays available between sessions if the web server is enabled. After a reboot or APK update, open NightWatch again on the recording phone to restore camera and microphone access. [Android background-start restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)
+
+NightWatch uses Russian when the system language is Russian and English for other system languages. The web archive follows the browser language.
 
 The archive rotates automatically. If it grows beyond the configured limit or the device has less than 512 MB free, NightWatch deletes the oldest unprotected segments first. Download anything you want to keep or mark it with a star in the web archive.
 

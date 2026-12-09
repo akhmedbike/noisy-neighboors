@@ -61,6 +61,17 @@ data class NoiseEventDto(
 )
 
 @Serializable
+data class ScheduleDto(
+    val enabled: Boolean = false,
+    val startMinute: Int = 23 * 60,
+    val endMinute: Int = 7 * 60,
+    val ready: Boolean = false,
+)
+
+@Serializable
+data class ScheduleRequest(val enabled: Boolean, val startMinute: Int, val endMinute: Int)
+
+@Serializable
 data class StatusDto(
     val app: String = "NightWatch",
     val phase: String,
@@ -71,6 +82,7 @@ data class StatusDto(
     val segmentDurationSec: Int,
     /** Запись запрошена, но Android не даёт камеру и микрофон службе, запущенной из фона: нужно открыть приложение. */
     val blockedBySystem: Boolean = false,
+    val schedule: ScheduleDto = ScheduleDto(),
     val audioSource: String? = null,
     val videoInfo: String? = null,
     val noiseDbFs: Float? = null,

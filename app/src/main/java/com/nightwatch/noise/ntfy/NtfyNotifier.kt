@@ -1,5 +1,6 @@
 package com.nightwatch.noise.ntfy
 
+import com.nightwatch.noise.util.interfaceText
 import android.util.Log
 import com.nightwatch.noise.core.NtfyState
 import com.nightwatch.noise.core.RecorderHub
@@ -59,17 +60,17 @@ class NtfyNotifier(
 
         val message = NtfyMessage(
             topic = settings.ntfyTopic.trim(),
-            title = "Обнаружен ночной шум (${Fmt.db(levelDb)})",
+            title = interfaceText("Nighttime noise detected (${Fmt.db(levelDb)})", "Обнаружен ночной шум (${Fmt.db(levelDb)})"),
             message = buildString {
-                append("Время: ").append(Fmt.dateTime(timeMs)).append('\n')
-                append("Уровень шума: ").append(Fmt.db(levelDb))
-                append(" (порог ").append(Fmt.db(settings.noiseThresholdDb.toFloat())).append(")\n")
-                append("Файл: ").append(fileName ?: "—")
+                append(interfaceText("Time: ", "Время: ")).append(Fmt.dateTime(timeMs)).append('\n')
+                append(interfaceText("Noise level: ", "Уровень шума: ")).append(Fmt.db(levelDb))
+                append(interfaceText(" (threshold ", " (порог ")).append(Fmt.db(settings.noiseThresholdDb.toFloat())).append(")\n")
+                append(interfaceText("File: ", "Файл: ")).append(fileName ?: "—")
             },
             priority = settings.ntfyPriority.value,
             tags = listOf("loud_sound", "warning"),
             click = clickUrl,
-            actions = clickUrl?.let { listOf(NtfyAction(action = "view", label = "Открыть веб-архив", url = it)) },
+            actions = clickUrl?.let { listOf(NtfyAction(action = "view", label = interfaceText("Open web archive", "Открыть веб-архив"), url = it)) },
         )
         send(settings, message)
         return true
@@ -78,21 +79,21 @@ class NtfyNotifier(
     /** «Отправить тестовое уведомление» — игнорирует антиспам и расписание. */
     fun sendTest(settings: Settings, clickUrl: String?): Boolean {
         if (!settings.ntfyTopicValid) {
-            hub.ntfy.update { it.copy(lastError = "Задайте имя топика") }
+            hub.ntfy.update { it.copy(lastError = interfaceText("Enter a topic name", "Задайте имя топика")) }
             return false
         }
         val message = NtfyMessage(
             topic = settings.ntfyTopic.trim(),
-            title = "NightWatch: тестовое уведомление",
+            title = interfaceText("NightWatch: test notification", "NightWatch: тестовое уведомление"),
             message = buildString {
-                append("Если вы читаете это, push-уведомления настроены правильно.\n")
-                append("Сервер: ").append(normalizeServerUrl(settings.ntfyServerUrl)).append('\n')
-                append("Топик: ").append(settings.ntfyTopic.trim())
+                append(interfaceText("If you can read this, push notifications are working.\n", "Если вы читаете это, push-уведомления настроены правильно.\n"))
+                append(interfaceText("Server: ", "Сервер: ")).append(normalizeServerUrl(settings.ntfyServerUrl)).append('\n')
+                append(interfaceText("Topic: ", "Топик: ")).append(settings.ntfyTopic.trim())
             },
             priority = settings.ntfyPriority.value,
             tags = listOf("white_check_mark"),
             click = clickUrl,
-            actions = clickUrl?.let { listOf(NtfyAction(action = "view", label = "Открыть веб-архив", url = it)) },
+            actions = clickUrl?.let { listOf(NtfyAction(action = "view", label = interfaceText("Open web archive", "Открыть веб-архив"), url = it)) },
         )
         send(settings, message)
         return true
@@ -103,8 +104,8 @@ class NtfyNotifier(
         if (!settings.ntfyEnabled || !settings.ntfyTopicValid) return false
         val message = NtfyMessage(
             topic = settings.ntfyTopic.trim(),
-            title = "NightWatch: мало места для записей",
-            message = "Свободно ${Fmt.bytes(freeBytes)} на накопителе с архивом NightWatch.",
+            title = interfaceText("NightWatch: recording storage is low", "NightWatch: мало места для записей"),
+            message = interfaceText("${Fmt.bytes(freeBytes)} free on the device storing the NightWatch archive.", "Свободно ${Fmt.bytes(freeBytes)} на накопителе с архивом NightWatch."),
             priority = settings.ntfyPriority.value,
             tags = listOf("warning"),
             click = clickUrl,
@@ -158,8 +159,8 @@ class NtfyNotifier(
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 val detail = when (response.code) {
-                    401 -> "сервер не принял токен. Вставьте действующий токен из аккаунта на этом сервере ntfy"
-                    403 -> "у аккаунта нет права отправлять сообщения в этот топик. Проверьте имя и права доступа"
+                    401 -> interfaceText("the server rejected the token. Enter a valid token from your account on this ntfy server", "сервер не принял токен. Вставьте действующий токен из аккаунта на этом сервере ntfy")
+                    403 -> interfaceText("the account cannot publish to this topic. Check its name and permissions", "у аккаунта нет права отправлять сообщения в этот топик. Проверьте имя и права доступа")
                     else -> response.message
                 }
                 throw IOException("HTTP ${response.code} — $detail")
@@ -171,7 +172,7 @@ class NtfyNotifier(
         val value = raw.trim().removeSurrounding("\"").removeSurrounding("'").trim()
         if (value.isEmpty()) return ""
         val token = value.replaceFirst(BEARER_PREFIX, "")
-        if (!ACCESS_TOKEN.matches(token)) throw IOException("Вставьте токен доступа ntfy. В нём не должно быть пробелов или переносов строк")
+        if (!ACCESS_TOKEN.matches(token)) throw IOException(interfaceText("Enter the ntfy access token without spaces or line breaks.", "Вставьте токен доступа ntfy. В нём не должно быть пробелов или переносов строк"))
         return token
     }
 

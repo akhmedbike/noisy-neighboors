@@ -17,6 +17,8 @@ enum class StartTrigger {
     /** Веб-интерфейс. */
     REMOTE,
 
+    SCHEDULE,
+
     /** Загрузка телефона или обновление APK ([BootReceiver]). */
     SYSTEM,
 
@@ -41,7 +43,7 @@ object CaptureAccess {
         StartTrigger.ACTIVITY, StartTrigger.NOTIFICATION -> false
         StartTrigger.REMOTE -> !uiVisible && !trusted
         StartTrigger.SYSTEM -> true
-        StartTrigger.RESTART -> !trusted
+        StartTrigger.RESTART, StartTrigger.SCHEDULE -> !trusted
     }
 
     /**
@@ -57,5 +59,6 @@ object CaptureAccess {
             StartTrigger.REMOTE -> uiVisible || previouslyTrusted
             StartTrigger.SYSTEM -> false
             StartTrigger.RESTART -> wasRecording
+            StartTrigger.SCHEDULE -> previouslyTrusted
         }
 }

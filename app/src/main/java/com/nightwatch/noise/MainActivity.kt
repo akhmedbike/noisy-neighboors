@@ -62,8 +62,12 @@ class MainActivity : ComponentActivity() {
         graph.hub.uiVisible.value = true
         // После перезагрузки или обновления Android 11+ не даёт камеру и микрофон службе, запущенной из фона.
         // Приложение теперь на экране — продолжаем запись.
-        if (graph.hub.pendingAutoStart.value && hasRecordingPermissions(settings)) {
-            RecorderControl.startRecording(this)
+        if (hasRecordingPermissions(settings)) {
+            if (settings.recordingSchedule.enabled && !graph.hub.scheduleReady.value) {
+                RecorderControl.applySchedule(this)
+            } else if (!settings.recordingSchedule.enabled && graph.hub.pendingAutoStart.value) {
+                RecorderControl.startRecording(this)
+            }
         }
     }
 

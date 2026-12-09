@@ -1,5 +1,6 @@
 package com.nightwatch.noise.service
 
+import com.nightwatch.noise.util.interfaceText
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -38,26 +39,26 @@ object Notifications {
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_RECORD, "Запись шума", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Постоянное уведомление во время записи"
+            NotificationChannel(CHANNEL_RECORD, interfaceText("Noise recording", "Запись шума"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = interfaceText("Ongoing notification while recording", "Постоянное уведомление во время записи")
                 setShowBadge(false)
             },
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_SERVER, "Веб-архив", NotificationManager.IMPORTANCE_MIN).apply {
-                description = "Локальный веб-сервер архива записей"
+            NotificationChannel(CHANNEL_SERVER, interfaceText("Web archive", "Веб-архив"), NotificationManager.IMPORTANCE_MIN).apply {
+                description = interfaceText("Local recording archive", "Локальный веб-сервер архива записей")
                 setShowBadge(false)
             },
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_BLOCKED, "Запись заблокирована", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Запись запрошена, но Android не даёт камеру и микрофон — нужно открыть приложение"
+            NotificationChannel(CHANNEL_BLOCKED, interfaceText("Recording blocked", "Запись заблокирована"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = interfaceText("Open NightWatch to grant camera and microphone access", "Запись запрошена, но Android не даёт камеру и микрофон — нужно открыть приложение")
                 setShowBadge(false)
             },
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_STORAGE, "Свободное место", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Предупреждение, когда для записей остаётся 2 ГБ свободного места или меньше"
+            NotificationChannel(CHANNEL_STORAGE, interfaceText("Free space", "Свободное место"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = interfaceText("Alert when 2 GB or less is available for recordings", "Предупреждение, когда для записей остаётся 2 ГБ свободного места или меньше")
                 setShowBadge(false)
             },
         )
@@ -71,10 +72,10 @@ object Notifications {
         if (!manager.areNotificationsEnabled() ||
             manager.getNotificationChannel(CHANNEL_STORAGE)?.importance == NotificationManager.IMPORTANCE_NONE
         ) return false
-        val text = "Свободно ${Fmt.bytes(freeBytes)} на накопителе с архивом NightWatch."
+        val text = interfaceText("${Fmt.bytes(freeBytes)} free on the device storing the NightWatch archive.", "Свободно ${Fmt.bytes(freeBytes)} на накопителе с архивом NightWatch.")
         val notification = NotificationCompat.Builder(context, CHANNEL_STORAGE)
             .setSmallIcon(R.drawable.ic_stat_record)
-            .setContentTitle("Мало места для записей")
+            .setContentTitle(interfaceText("Recording storage is low", "Мало места для записей"))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openApp(context))

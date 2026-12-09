@@ -4,6 +4,7 @@ import com.nightwatch.noise.core.NtfyPriority
 import com.nightwatch.noise.core.NtfyState
 import com.nightwatch.noise.core.RecorderHub
 import com.nightwatch.noise.core.Settings
+import com.nightwatch.noise.util.interfaceText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -123,14 +124,14 @@ class NtfyNotifierTest {
 
         val body = json.parseToJsonElement(request.body).jsonObject
         assertEquals("test-topic-123", body.getValue("topic").jsonPrimitive.content)
-        assertEquals("Обнаружен ночной шум (−17.4 dBFS)", body.getValue("title").jsonPrimitive.content)
+        assertEquals(interfaceText("Nighttime noise detected (−17.4 dBFS)", "Обнаружен ночной шум (−17.4 dBFS)"), body.getValue("title").jsonPrimitive.content)
         assertEquals("5", body.getValue("priority").jsonPrimitive.content) // urgent
         assertEquals("loud_sound, warning", body.getValue("tags").jsonArray.joinToString { it.jsonPrimitive.content })
         assertEquals(url, body.getValue("click").jsonPrimitive.content)
 
         val action = body.getValue("actions").jsonArray.single().jsonObject
         assertEquals("view", action.getValue("action").jsonPrimitive.content)
-        assertEquals("Открыть веб-архив", action.getValue("label").jsonPrimitive.content)
+        assertEquals(interfaceText("Open web archive", "Открыть веб-архив"), action.getValue("label").jsonPrimitive.content)
         assertEquals(url, action.getValue("url").jsonPrimitive.content)
 
         val message = body.getValue("message").jsonPrimitive.content
@@ -215,8 +216,8 @@ class NtfyNotifierTest {
         assertEquals("/", request.path)
         val message = json.parseToJsonElement(request.body).jsonObject
         assertEquals(configured.ntfyTopic, message.getValue("topic").jsonPrimitive.content)
-        assertEquals("NightWatch: мало места для записей", message.getValue("title").jsonPrimitive.content)
-        assertTrue(message.getValue("message").jsonPrimitive.content.contains("2.0 ГБ"))
+        assertEquals(interfaceText("NightWatch: recording storage is low", "NightWatch: мало места для записей"), message.getValue("title").jsonPrimitive.content)
+        assertTrue(message.getValue("message").jsonPrimitive.content.contains(interfaceText("2.0 GB", "2.0 ГБ")))
 
         val failed = CompletableFuture<Boolean>()
         assertTrue(notifier.onLowStorage(1L shl 30, configured.copy(ntfyToken = "wrong"), null) { failed.complete(it) })
@@ -255,7 +256,7 @@ class NtfyNotifierTest {
         notifier.onNoise(-20f, nowMs, null, settings(token = "wrong"), null)
         val state = awaitDelivered(1)
         assertTrue(state.lastError.orEmpty(), state.lastError.orEmpty().contains("HTTP 401"))
-        assertTrue(state.lastError.orEmpty().contains("на этом сервере ntfy"))
+        assertTrue(state.lastError.orEmpty().contains(interfaceText("on this ntfy server", "на этом сервере ntfy")))
         assertNull(state.lastSuccessAt)
     }
 
@@ -271,7 +272,7 @@ class NtfyNotifierTest {
         assertTrue(notifier.sendTest(settings(token = "tk_readonly"), null))
         val error = awaitDelivered(1).lastError.orEmpty()
         assertTrue(error.contains("HTTP 403"))
-        assertTrue(error.contains("нет права отправлять сообщения в этот топик"))
+        assertTrue(error.contains(interfaceText("cannot publish to this topic", "нет права отправлять сообщения в этот топик")))
     }
 
     @Test
@@ -283,7 +284,7 @@ class NtfyNotifierTest {
         awaitDelivered(1)
 
         val body = json.parseToJsonElement(captured.single().body).jsonObject
-        assertEquals("NightWatch: тестовое уведомление", body.getValue("title").jsonPrimitive.content)
+        assertEquals(interfaceText("NightWatch: test notification", "NightWatch: тестовое уведомление"), body.getValue("title").jsonPrimitive.content)
         assertEquals("5", body.getValue("priority").jsonPrimitive.content)
         assertFalse(notifier.sendTest(settings(topic = "bad topic"), null))
         assertTrue(hub.ntfy.value.lastError.orEmpty().isNotEmpty())

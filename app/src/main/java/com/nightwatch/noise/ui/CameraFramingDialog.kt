@@ -1,5 +1,6 @@
 package com.nightwatch.noise.ui
 
+import com.nightwatch.noise.util.interfaceText
 import android.graphics.SurfaceTexture
 import android.view.TextureView
 import androidx.compose.foundation.background
@@ -53,14 +54,14 @@ fun CameraFramingDialog(settings: Settings, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose) {
         Surface(shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Превью камеры", style = MaterialTheme.typography.titleLarge)
+                Text(interfaceText("Camera preview", "Превью камеры"), style = MaterialTheme.typography.titleLarge)
                 val camera = plan?.getOrNull()
                 when {
                     camera != null -> CameraFramingImage(framing, camera)
                     plan == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-                    else -> Text("Камера недоступна", color = MaterialTheme.colorScheme.error)
+                    else -> Text(interfaceText("Camera unavailable", "Камера недоступна"), color = MaterialTheme.colorScheme.error)
                 }
-                TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text("Закрыть") }
+                TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text(interfaceText("Close", "Закрыть")) }
             }
         }
     }
@@ -82,7 +83,7 @@ private fun CameraFramingImage(framing: CameraFraming, plan: CameraPlan) {
                 modifier = Modifier.matchParentSize(),
                 factory = { context ->
                     TextureView(context).apply {
-                        contentDescription = "Кадр камеры"
+                        contentDescription = interfaceText("Camera image", "Кадр камеры")
                         surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                             private var display: CameraFraming.Display? = null
 
@@ -110,7 +111,7 @@ private fun CameraFramingImage(framing: CameraFraming, plan: CameraPlan) {
                 },
             )
             if (failed) {
-                Text("Камера недоступна", color = MaterialTheme.colorScheme.error, modifier = Modifier.background(Color.Black).padding(8.dp))
+                Text(interfaceText("Camera unavailable", "Камера недоступна"), color = MaterialTheme.colorScheme.error, modifier = Modifier.background(Color.Black).padding(8.dp))
             } else if (!ready) {
                 CircularProgressIndicator()
             }

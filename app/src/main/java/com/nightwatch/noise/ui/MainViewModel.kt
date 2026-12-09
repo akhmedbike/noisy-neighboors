@@ -1,5 +1,6 @@
 package com.nightwatch.noise.ui
 
+import com.nightwatch.noise.util.interfaceText
 import android.Manifest
 import android.app.Activity
 import android.app.Application
@@ -12,6 +13,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nightwatch.noise.App
 import com.nightwatch.noise.core.RecordMode
+import com.nightwatch.noise.core.RecordingSchedule
 import com.nightwatch.noise.util.NetworkUtils
 import com.nightwatch.noise.core.ServicePhase
 import com.nightwatch.noise.core.Settings
@@ -30,6 +32,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val settings: StateFlow<Settings> = graph.settings.state
     val phase: StateFlow<ServicePhase> = graph.hub.phase
+    val scheduleReady = graph.hub.scheduleReady
     val currentFile: StateFlow<String?> = graph.hub.currentFile
     val segmentStartedAt: StateFlow<Long?> = graph.hub.segmentStartedAt
     val segmentDurationSec: StateFlow<Int> = graph.hub.segmentDurationSec
@@ -98,17 +101,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (essentialGranted) {
             startRecordingNow()
         } else {
-            _message.value = "Без доступа к микрофону и камере запись невозможна"
+            _message.value = interfaceText("Recording needs microphone access and, for video, camera access", "Без доступа к микрофону и камере запись невозможна")
         }
     }
 
-    private fun startRecordingNow() = RecorderControl.startRecording(getApplication())
+    private fun startRecordingNow() {
+        if (settings.value.recordingSchedule.enabled) RecorderControl.applySchedule(getApplication())
+        else RecorderControl.startRecording(getApplication())
+    }
+
+    fun saveRecordingSchedule(transform: (RecordingSchedule) -> RecordingSchedule) {
+        var valid = true
+        val saved = graph.settings.updateRecordingSchedule { current ->
+            transform(current).also { valid = it.isValid() }
+        }
+        if (!saved) {
+            _message.value = if (valid) interfaceText("Could not save the recording schedule", "Не удалось сохранить расписание")
+                else interfaceText("Start and stop times must differ", "Время начала и окончания должно различаться")
+            return
+        }
+        if (settings.value.recordingSchedule.enabled || serviceRunning) RecorderControl.applySchedule(getApplication())
+    }
 
     fun stopRecording() = RecorderControl.stopRecording(getApplication())
 
     fun stopService() {
         RecorderControl.stopService(getApplication())
-        _message.value = "Служба и веб-сервер будут остановлены"
+        _message.value = interfaceText("Stopping the service and web server", "Служба и веб-сервер будут остановлены")
     }
 
     /** Какие разрешения нужны для старта записи с текущими настройками. */
@@ -145,7 +164,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     Uri.parse("package:${activity.packageName}"),
                 ),
             )
-        }.onFailure { _message.value = "Не удалось открыть настройки батареи: ${it.message}" }
+        }.onFailure { _message.value = interfaceText("Could not open battery settings: ${it.message}", "Не удалось открыть настройки батареи: ${it.message}") }
     }
 
     fun consumeMessage() {
@@ -157,7 +176,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val current = graph.settings.state.value
             val url = NetworkUtils.serverUrl(getApplication(), current.serverPort)
-            if (!graph.notifier.sendTest(current, url)) _message.value = "Сначала задайте корректное имя топика"
+            if (!graph.notifier.sendTest(current, url)) _message.value = interfaceText("Enter a valid topic name first", "Сначала задайте корректное имя топика")
         }
     }
 

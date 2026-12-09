@@ -1,5 +1,6 @@
 package com.nightwatch.noise.ui
 
+import com.nightwatch.noise.util.interfaceText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -80,9 +81,9 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = MaterialTheme.colorScheme.onSurface)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = interfaceText("Back", "Назад"), tint = MaterialTheme.colorScheme.onSurface)
             }
-            Text("Настройки", style = MaterialTheme.typography.titleLarge)
+            Text(interfaceText("Settings", "Настройки"), style = MaterialTheme.typography.titleLarge)
         }
 
         Column(
@@ -92,47 +93,51 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Section("Запись") {
+            Section(interfaceText("Recording", "Запись")) {
                 ChoiceRow(
-                    title = "Режим",
+                    title = interfaceText("Mode", "Режим"),
                     options = RecordMode.entries.map { it to it.title },
                     selected = settings.recordMode,
                 ) { mode -> vm.update { it.copy(recordMode = mode) } }
                 if (settings.recordMode == RecordMode.VIDEO_AUDIO) {
                     ChoiceRow(
-                        title = "Камера",
+                        title = interfaceText("Camera", "Камера"),
                         options = CameraFacing.entries.map { it to it.title },
                         selected = settings.cameraFacing,
                     ) { facing -> vm.update { it.copy(cameraFacing = facing) } }
                     ChoiceRow(
-                        title = "Поворот видео (по часовой стрелке)",
-                        options = listOf(null to "Авто", 0 to "0°", 90 to "90°", 180 to "180°", 270 to "270°"),
+                        title = interfaceText("Video rotation (clockwise)", "Поворот видео (по часовой стрелке)"),
+                        options = listOf(null to interfaceText("Auto", "Авто"), 0 to "0°", 90 to "90°", 180 to "180°", 270 to "270°"),
                         selected = settings.videoRotation,
                     ) { degrees -> vm.update { it.copy(videoRotation = degrees) } }
                 }
                 ChoiceRow(
-                    title = "Длительность сегмента",
-                    options = listOf(10 to "10 мин", 15 to "15 мин"),
+                    title = interfaceText("Segment duration", "Длительность сегмента"),
+                    options = listOf(10 to interfaceText("10 min", "10 мин"), 15 to interfaceText("15 min", "15 мин")),
                     selected = settings.segmentMinutes,
                 ) { minutes -> vm.update { it.copy(segmentMinutes = minutes) } }
                 ChoiceRow(
-                    title = "Лимит архива",
+                    title = interfaceText("Archive limit", "Лимит архива"),
                     options = StorageLimit.entries.map { it to it.title },
                     selected = settings.storageLimit,
                 ) { limit -> vm.update { it.copy(storageLimit = limit) } }
                 storage?.let {
                     SmallText(
-                        "Занято ${Fmt.bytes(it.archiveBytes)} из ${Fmt.bytes(it.limitBytes)}, " +
-                            "защищено ${Fmt.bytes(it.lockedBytes)}. Самые старые незащищённые записи " +
-                            "удаляются автоматически; защищённые (★) не трогаются.",
+                        interfaceText("${Fmt.bytes(it.archiveBytes)} of ${Fmt.bytes(it.limitBytes)} used, ", "Занято ${Fmt.bytes(it.archiveBytes)} из ${Fmt.bytes(it.limitBytes)}, ") +
+                            interfaceText("${Fmt.bytes(it.lockedBytes)} protected. NightWatch automatically removes the oldest unprotected recordings. ", "защищено ${Fmt.bytes(it.lockedBytes)}. Самые старые незащищённые записи ") +
+                            interfaceText("Starred recordings (★) are kept.", "удаляются автоматически; защищённые (★) не трогаются."),
                     )
                 }
-                SmallText("NightWatch предупредит, когда свободного места останется 2 ГБ или меньше.")
+                SmallText(interfaceText("NightWatch alerts you when free space reaches 2 GB or less.", "NightWatch предупредит, когда свободного места останется 2 ГБ или меньше."))
             }
 
-            Section("Детектор шума") {
+            Section(com.nightwatch.noise.util.interfaceText("Recording schedule", "Расписание записи")) {
+                RecordingScheduleSettings(vm, settings.recordingSchedule)
+            }
+
+            Section(interfaceText("Noise detection", "Детектор шума")) {
                 Text(
-                    "Порог срабатывания: ${Fmt.db(settings.noiseThresholdDb.toFloat())}",
+                    interfaceText("Detection threshold: ${Fmt.db(settings.noiseThresholdDb.toFloat())}", "Порог срабатывания: ${Fmt.db(settings.noiseThresholdDb.toFloat())}"),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Slider(
@@ -146,40 +151,40 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 )
                 NoiseMeter(levelDb = noiseDb, thresholdDb = settings.noiseThresholdDb)
                 SmallText(
-                    "Сейчас микрофон показывает ${Fmt.db(noiseDb)}. Все пики выше порога попадают в журнал " +
-                        "записи; push при этом отправляется не чаще заданного интервала.",
+                    interfaceText("The microphone currently reads ${Fmt.db(noiseDb)}. Peaks above the threshold are logged. ", "Сейчас микрофон показывает ${Fmt.db(noiseDb)}. Все пики выше порога попадают в журнал ") +
+                        interfaceText("Push notifications follow the configured interval.", "записи; push при этом отправляется не чаще заданного интервала."),
                 )
             }
 
-            Section("Веб-сервер") {
-                SwitchRow("Веб-архив в локальной сети", settings.serverEnabled) { enabled ->
+            Section(interfaceText("Web server", "Веб-сервер")) {
+                SwitchRow(interfaceText("Web archive on your network", "Веб-архив в локальной сети"), settings.serverEnabled) { enabled ->
                     vm.update { it.copy(serverEnabled = enabled) }
                 }
                 PortRow(port = settings.serverPort, onChange = { port -> vm.update { it.copy(serverPort = port) } })
                 OutlinedTextField(
                     value = settings.serverPin,
                     onValueChange = { pin -> vm.update { it.copy(serverPin = pin.filter(Char::isDigit).take(12)) } },
-                    label = { Text("PIN для входа в архив (пусто — без защиты)") },
-                    supportingText = { Text("Подходит и Basic Auth: любое имя пользователя, PIN — пароль") },
+                    label = { Text(interfaceText("Archive PIN (leave blank for open access)", "PIN для входа в архив (пусто — без защиты)")) },
+                    supportingText = { Text(interfaceText("Basic Auth also works with any username and the PIN as the password", "Подходит и Basic Auth: любое имя пользователя, PIN — пароль")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SmallText(
-                    if (url != null) "Адрес архива: $url" else "Wi-Fi не подключён — архив пока доступен только на этом устройстве",
+                    if (url != null) interfaceText("Archive address: $url", "Адрес архива: $url") else interfaceText("Wi-Fi is disconnected. The archive is available on this device.", "Wi-Fi не подключён — архив пока доступен только на этом устройстве"),
                 )
             }
 
-            Section("Уведомления ntfy") {
-                SwitchRow("Отправлять push в ntfy", settings.ntfyEnabled) { enabled ->
+            Section(interfaceText("ntfy notifications", "Уведомления ntfy")) {
+                SwitchRow(interfaceText("Send push notifications to ntfy", "Отправлять push в ntfy"), settings.ntfyEnabled) { enabled ->
                     vm.update { it.copy(ntfyEnabled = enabled) }
                 }
                 OutlinedTextField(
                     value = settings.ntfyServerUrl,
                     onValueChange = { urlText -> vm.update { it.copy(ntfyServerUrl = urlText.take(200)) } },
-                    label = { Text("Адрес сервера ntfy") },
-                    supportingText = { Text("Например, https://ntfy.sh. Имя топика укажите ниже.") },
+                    label = { Text(interfaceText("ntfy server address", "Адрес сервера ntfy")) },
+                    supportingText = { Text(interfaceText("Enter the server, such as https://ntfy.sh, and set the topic below.", "Например, https://ntfy.sh. Имя топика укажите ниже.")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth(),
@@ -191,13 +196,13 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                             it.copy(ntfyTopic = topic.filter { ch -> ch.isLetterOrDigit() || ch == '-' || ch == '_' }.take(64))
                         }
                     },
-                    label = { Text("Имя топика") },
+                    label = { Text(interfaceText("Topic name", "Имя топика")) },
                     supportingText = {
                         Text(
                             when {
-                                settings.ntfyTopic.isBlank() -> "Например: nightwatch-7f3a9c"
-                                settings.ntfyTopicValid -> "Латиница, цифры, «-» и «_» — корректно"
-                                else -> "Допустимы латиница, цифры, «-» и «_», до 64 символов"
+                                settings.ntfyTopic.isBlank() -> interfaceText("Example: nightwatch-7f3a9c", "Например: nightwatch-7f3a9c")
+                                settings.ntfyTopicValid -> interfaceText("Valid topic name", "Латиница, цифры, «-» и «_» — корректно")
+                                else -> interfaceText("Use up to 64 letters, digits, hyphens or underscores", "Допустимы латиница, цифры, «-» и «_», до 64 символов")
                             },
                         )
                     },
@@ -206,49 +211,49 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 TextButton(onClick = { vm.update { it.copy(ntfyTopic = NtfyNotifier.generateTopic()) } }) {
-                    Text("Сгенерировать случайное сложное имя")
+                    Text(interfaceText("Generate a random topic name", "Сгенерировать случайное сложное имя"))
                 }
-                SmallText("Для открытого топика выберите случайное имя. У закрытого топика доступ задаётся в аккаунте ntfy.")
+                SmallText(interfaceText("Use a random name for a public topic. Manage protected-topic access in your ntfy account.", "Для открытого топика выберите случайное имя. У закрытого топика доступ задаётся в аккаунте ntfy."))
                 OutlinedTextField(
                     value = settings.ntfyToken,
                     onValueChange = { token -> vm.update { it.copy(ntfyToken = token.take(400)) } },
-                    label = { Text("Токен доступа ntfy") },
-                    supportingText = { Text("Возьмите токен в разделе Account на том же сервере. Для открытого топика поле можно оставить пустым.") },
+                    label = { Text(interfaceText("ntfy access token", "Токен доступа ntfy")) },
+                    supportingText = { Text(interfaceText("Use a token from Account on the same server. Leave blank for a public topic.", "Возьмите токен в разделе Account на том же сервере. Для открытого топика поле можно оставить пустым.")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 ChoiceRow(
-                    title = "Приоритет",
+                    title = interfaceText("Priority", "Приоритет"),
                     options = NtfyPriority.entries.map { it to it.title },
                     selected = settings.ntfyPriority,
                 ) { priority -> vm.update { it.copy(ntfyPriority = priority) } }
                 ChoiceRow(
-                    title = "Антиспам: не чаще одного push в",
-                    options = listOf(1 to "1 мин", 3 to "3 мин", 5 to "5 мин", 10 to "10 мин", 15 to "15 мин"),
+                    title = interfaceText("Minimum interval between noise alerts", "Антиспам: не чаще одного push в"),
+                    options = listOf(1 to interfaceText("1 min", "1 мин"), 3 to interfaceText("3 min", "3 мин"), 5 to interfaceText("5 min", "5 мин"), 10 to interfaceText("10 min", "10 мин"), 15 to interfaceText("15 min", "15 мин")),
                     selected = settings.ntfyCooldownMinutes,
                 ) { minutes -> vm.update { it.copy(ntfyCooldownMinutes = minutes) } }
-                SwitchRow("Отправлять пики только в выбранные часы", settings.ntfyNightOnly) { nightOnly ->
+                SwitchRow(interfaceText("Send noise alerts only during selected hours", "Отправлять пики только в выбранные часы"), settings.ntfyNightOnly) { nightOnly ->
                     vm.update { it.copy(ntfyNightOnly = nightOnly) }
                 }
-                SmallText("Расписание и антиспам относятся к пикам шума. Оповещения о свободном месте отправляются в любое время.")
+                SmallText(interfaceText("Storage alerts are sent at any time. These settings apply to noise alerts.", "Расписание и антиспам относятся к пикам шума. Оповещения о свободном месте отправляются в любое время."))
                 if (settings.ntfyNightOnly) {
-                    HourSlider(label = "С", hour = settings.ntfyWindowStartHour) { hour ->
+                    HourSlider(label = interfaceText("From", "С"), hour = settings.ntfyWindowStartHour) { hour ->
                         vm.update { it.copy(ntfyWindowStartHour = hour) }
                     }
-                    HourSlider(label = "До", hour = settings.ntfyWindowEndHour) { hour ->
+                    HourSlider(label = interfaceText("Until", "До"), hour = settings.ntfyWindowEndHour) { hour ->
                         vm.update { it.copy(ntfyWindowEndHour = hour) }
                     }
                 }
                 Button(onClick = { vm.sendTestNotification() }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Отправить тестовое уведомление")
+                    Text(interfaceText("Send test notification", "Отправить тестовое уведомление"))
                 }
                 val ntfyState = ntfy
                 val status = when {
-                    ntfyState.sending -> "Отправка…"
-                    ntfyState.lastError != null -> "Ошибка: ${ntfyState.lastError}"
-                    ntfyState.lastSuccessAt != null -> "Доставлено в ${Fmt.time(ntfyState.lastSuccessAt)}"
+                    ntfyState.sending -> interfaceText("Sending…", "Отправка…")
+                    ntfyState.lastError != null -> interfaceText("Error: ${ntfyState.lastError}", "Ошибка: ${ntfyState.lastError}")
+                    ntfyState.lastSuccessAt != null -> interfaceText("Delivered at ${Fmt.time(ntfyState.lastSuccessAt)}", "Доставлено в ${Fmt.time(ntfyState.lastSuccessAt)}")
                     else -> null
                 }
                 status?.let {
@@ -260,8 +265,8 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 }
             }
 
-            Section("Фоновая работа") {
-                SwitchRow("Запускать запись после перезагрузки", settings.autoStartOnBoot) { autoStart ->
+            Section(interfaceText("Background activity", "Фоновая работа")) {
+                SwitchRow(interfaceText("Resume after restarting the phone", "Запускать запись после перезагрузки"), settings.autoStartOnBoot) { autoStart ->
                     vm.update { it.copy(autoStartOnBoot = autoStart) }
                 }
                 Row(
@@ -270,26 +275,26 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Оптимизация батареи", style = MaterialTheme.typography.bodyLarge)
+                        Text(interfaceText("Battery optimization", "Оптимизация батареи"), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            if (batteryOptimized) "Приложение исключено — запись не усыпляется" else "Не исключено — Android может усыпить запись",
+                            if (batteryOptimized) interfaceText("Unrestricted battery use is on", "Приложение исключено — запись не усыпляется") else interfaceText("Android may suspend recording", "Не исключено — Android может усыпить запись"),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (batteryOptimized) Ok else Alert,
                         )
                     }
                     if (!batteryOptimized) {
                         TextButton(onClick = { activity?.let(vm::requestIgnoreBatteryOptimizations) }) {
-                            Text("Разрешить")
+                            Text(interfaceText("Allow", "Разрешить"))
                         }
                     }
                 }
                 SmallText(
-                    "На Xiaomi/Huawei/Honor дополнительно включите «Автозапуск» и закрепите приложение " +
-                        "в недавних задачах — их оболочки убивают фоновые службы иначе, чем «чистый» Android.",
+                    interfaceText("On Xiaomi, Huawei and Honor, enable Autostart and keep NightWatch in recent apps. ", "На Xiaomi/Huawei/Honor дополнительно включите «Автозапуск» и закрепите приложение ") +
+                        interfaceText("These devices manage background services differently.", "в недавних задачах — их оболочки убивают фоновые службы иначе, чем «чистый» Android."),
                 )
                 if (phase != ServicePhase.STOPPED) {
                     OutlinedButton(onClick = { vm.stopService() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Остановить службу и веб-сервер")
+                        Text(interfaceText("Stop service and web server", "Остановить службу и веб-сервер"))
                     }
                 }
             }
@@ -328,7 +333,7 @@ private fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, selecte
 }
 
 @Composable
-private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -351,8 +356,8 @@ private fun PortRow(port: Int, onChange: (Int) -> Unit) {
             val newPort = text.toIntOrNull()
             if (newPort != null && newPort in 1024..65535 && newPort != port) onChange(newPort)
         },
-        label = { Text("Порт") },
-        supportingText = { Text("По умолчанию 8080. Изменение применяется сразу") },
+        label = { Text(interfaceText("Port", "Порт")) },
+        supportingText = { Text(interfaceText("Default port: 8080. Changes apply immediately.", "По умолчанию 8080. Изменение применяется сразу")) },
         isError = parsed == null || parsed !in 1024..65535,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -381,7 +386,7 @@ private fun HourSlider(label: String, hour: Int, onChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun SmallText(text: String) {
+internal fun SmallText(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,

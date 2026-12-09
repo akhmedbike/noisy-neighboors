@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
-<title>NightWatch — архив записей</title>
+<title data-en="NightWatch — recording archive">NightWatch — архив записей</title>
 <style>
   :root {
     --bg: #000; --card: #111; --card2: #1a1a1a; --line: #262626;
@@ -85,6 +85,15 @@
   .sheet video { width: 100%; max-height: 70vh; background: #000; border-radius: 10px; margin-top: 10px; display: block; }
   .sheet video.audio { max-height: 54px; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222; border: 1px solid var(--line); color: var(--text); padding: 10px 16px; border-radius: 10px; z-index: 30; max-width: 90vw; }
+  #schedule { margin: 16px 0; }
+  #schedule fieldset { border: 0; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+  .schedule-toggle { display: flex; align-items: center; gap: 10px; }
+  .schedule-toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .schedule-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .schedule-times label { display: grid; gap: 4px; }
+  .schedule-times input { font-size: 16px; text-align: start; letter-spacing: normal; min-width: 0; }
+  #schedule button { justify-self: start; }
+  #scheduleStatus { margin: 12px 0 0; }
   @media (max-width: 700px) {
     main { padding: 12px; }
     .card { padding: 14px; }
@@ -100,18 +109,18 @@
     <span class="logo">●</span>
     <div>
       <h1>NightWatch</h1>
-      <p id="subtitle">архив записей</p>
+      <p id="subtitle" data-en="recording archive">архив записей</p>
     </div>
   </div>
-  <button id="logoutBtn" class="ghost hidden">Выйти</button>
+  <button id="logoutBtn" class="ghost hidden" data-en="Sign out">Выйти</button>
 </header>
 
 <main>
   <form id="login" class="card hidden">
-    <h2>Введите PIN</h2>
-    <p>Архив защищён PIN-кодом из настроек приложения на телефоне.</p>
+    <h2 data-en="Enter PIN">Введите PIN</h2>
+    <p data-en="Enter the archive PIN set in NightWatch on the recording phone.">Архив защищён PIN-кодом из настроек приложения на телефоне.</p>
     <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" autofocus>
-    <button type="submit" class="primary">Войти</button>
+    <button type="submit" class="primary" data-en="Sign in">Войти</button>
     <p id="loginError" class="error"></p>
   </form>
 
@@ -126,14 +135,14 @@
           <span id="modeChip" class="chip">—</span>
         </div>
         <div class="btns">
-          <button id="startBtn" class="primary">▶ Начать запись</button>
-          <button id="stopBtn" class="danger" disabled>■ Остановить</button>
+          <button id="startBtn" class="primary" data-en="▶ Start recording">▶ Начать запись</button>
+          <button id="stopBtn" class="danger" disabled data-en="■ Stop recording">■ Остановить</button>
         </div>
         <p id="blockedNotice" class="notice hidden" style="margin-top:12px"></p>
       </div>
 
       <div class="card">
-        <h3>Уровень шума</h3>
+        <h3 data-en="Noise level">Уровень шума</h3>
         <div class="big mono" id="noise">—</div>
         <div class="bar"><i id="noiseBar"></i><b id="thrMark"></b></div>
         <canvas id="spark" height="56"></canvas>
@@ -141,23 +150,37 @@
       </div>
 
       <div class="card">
-        <h3>Телефон</h3>
+        <h3 data-en="Phone">Телефон</h3>
         <ul class="kv">
-          <li><span>Батарея</span><b id="battery">—</b></li>
-          <li><span>Архив</span><b id="archive">—</b></li>
-          <li><span>Свободно</span><b id="free">—</b></li>
+          <li><span data-en="Battery">Батарея</span><b id="battery">—</b></li>
+          <li><span data-en="Archive">Архив</span><b id="archive">—</b></li>
+          <li><span data-en="Free space">Свободно</span><b id="free">—</b></li>
           <li><span>ntfy</span><b id="ntfy">—</b></li>
         </ul>
-        <button id="testBtn" class="ghost" style="width:100%">Отправить тестовый push в ntfy</button>
+        <button id="testBtn" class="ghost" style="width:100%" data-en="Send ntfy test notification">Отправить тестовый push в ntfy</button>
       </div>
     </section>
 
     <p id="errorBox" class="notice hidden"></p>
 
+    <form id="schedule" class="card">
+      <h2 data-en="Recording schedule">Расписание записи</h2>
+      <fieldset id="scheduleFields" disabled>
+        <label class="schedule-toggle"><input id="scheduleEnabled" type="checkbox"><span data-en="Record on a daily schedule">Записывать ежедневно по расписанию</span></label>
+        <div class="schedule-times">
+          <label><span data-en="Start">Начало</span><input id="scheduleStart" type="time" value="23:00" required></label>
+          <label><span data-en="Stop">Окончание</span><input id="scheduleEnd" type="time" value="07:00" required></label>
+        </div>
+        <span class="dim" data-en="Times are local to the recording phone. An earlier stop time ends the recording the next day.">По местному времени записывающего телефона. Если окончание раньше начала, запись остановится на следующий день.</span>
+        <button type="submit" class="primary" data-en="Save schedule">Сохранить расписание</button>
+      </fieldset>
+      <p id="scheduleStatus" class="dim" role="status"></p>
+    </form>
+
     <section class="card">
       <div class="row split">
-        <h2>Записи <span id="count" class="dim"></span></h2>
-        <button id="refreshBtn" class="ghost">Обновить</button>
+        <h2><span data-en="Recordings">Записи</span> <span id="count" class="dim"></span></h2>
+        <button id="refreshBtn" class="ghost" data-en="Refresh">Обновить</button>
       </div>
       <div id="list"></div>
     </section>
@@ -168,7 +191,7 @@
   <div class="sheet">
     <div class="row split">
       <strong id="playerTitle" class="mono" style="word-break:break-all">—</strong>
-      <button id="closePlayer" class="ghost">✕ Закрыть</button>
+      <button id="closePlayer" class="ghost" data-en="✕ Close">✕ Закрыть</button>
     </div>
     <video id="video" controls playsinline preload="metadata"></video>
     <div id="playerHint" class="dim" style="font-size:13px"></div>
@@ -182,6 +205,10 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
+  const russian = (navigator.language || '').split('-')[0].toLowerCase() === 'ru';
+  const t = (english, russianText) => russian ? russianText : english;
+  document.documentElement.lang = russian ? 'ru' : 'en';
+  if (!russian) document.querySelectorAll('[data-en]').forEach((node) => { node.textContent = node.dataset.en; });
   const MIN_DB = -90;          // нижняя граница шкалы индикатора, dBFS (та же, что «пол» детектора)
   const STATUS_POLL_MS = 2000;
   const LIST_POLL_MS = 15000;
@@ -194,17 +221,19 @@
   let pinRequired = false;
   let statusTimer;
   let listTimer;
+  let scheduleDirty = false;
+  let savingSchedule = false;
   const history = [];
 
   // ------------------------------------------------------------ HTTP
 
   async function api(path, opts) {
     const init = Object.assign({ cache: 'no-store' }, opts || {});
-    init.headers = Object.assign({ 'Content-Type': 'application/json' }, (opts && opts.headers) || {});
+    init.headers = Object.assign({ 'Content-Type': 'application/json', 'Accept-Language': russian ? 'ru' : 'en' }, (opts && opts.headers) || {});
     const res = await fetch(path, init);
     if (res.status === 401) {
       showLogin();
-      throw new Error('Требуется PIN');
+      throw new Error(path === 'api/login' ? t('Incorrect PIN', 'Неверный PIN') : t('PIN required', 'Требуется PIN'));
     }
     return res;
   }
@@ -241,8 +270,8 @@
     return h ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
   };
   const fmtBytes = (b) => {
-    if (b < 1024) return b + ' Б';
-    const units = ['КБ', 'МБ', 'ГБ', 'ТБ'];
+    if (b < 1024) return b + t(' B', ' Б');
+    const units = t(['KB', 'MB', 'GB', 'TB'], ['КБ', 'МБ', 'ГБ', 'ТБ']);
     let v = b / 1024, i = 0;
     while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
     return (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + ' ' + units[i];
@@ -281,7 +310,7 @@
       await post('api/login', { pin: $('pin').value });
       await showApp();
     } catch (err) {
-      $('loginError').textContent = err.message.includes('PIN') && !err.message.includes('Требуется') ? 'Неверный PIN' : err.message;
+      $('loginError').textContent = err.message;
     }
   });
 
@@ -292,15 +321,33 @@
 
   // ------------------------------------------------------------ статус
 
+  const scheduleTime = (minute) => pad(Math.floor(minute / 60)) + ':' + pad(minute % 60);
+  const minutesOfDay = (time) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
+
+  function renderSchedule(schedule) {
+    if (!schedule) return;
+    $('scheduleFields').disabled = savingSchedule;
+    if (!scheduleDirty) {
+      $('scheduleEnabled').checked = schedule.enabled;
+      $('scheduleStart').value = scheduleTime(schedule.startMinute);
+      $('scheduleEnd').value = scheduleTime(schedule.endMinute);
+    }
+    $('scheduleStatus').textContent = !schedule.enabled ? t('Schedule off', 'Расписание выключено')
+      : schedule.ready ? t('Daily recording · ', 'Запись ежедневно · ') + scheduleTime(schedule.startMinute) + '–' + scheduleTime(schedule.endMinute)
+      : t('Open NightWatch on the recording phone and grant access to activate the schedule.',
+          'Откройте NightWatch на записывающем телефоне и выдайте разрешения, чтобы активировать расписание.');
+  }
+
   function renderStatus(s) {
     const prevTz = tzOffset;
     tzOffset = (s.timeZoneOffsetMinutes || 0);
     status = s;
+    renderSchedule(s.schedule);
 
-    const titles = { WEB_ONLY: 'Запись остановлена', STARTING: 'Запуск…', STOPPING: 'Остановка…', STOPPED: 'Служба остановлена' };
+    const titles = { WEB_ONLY: t('Recording stopped', 'Запись остановлена'), STARTING: t('Starting…', 'Запуск…'), STOPPING: t('Stopping…', 'Остановка…'), STOPPED: t('Service stopped', 'Служба остановлена') };
     // Запись запрошена, но Android не отдал службе камеру и микрофон (запуск из фона) — с браузера это не исправить
     const blocked = !s.recording && !!s.blockedBySystem;
-    $('recTitle').textContent = s.recording ? 'Идёт запись' : (blocked ? 'Запись отложена' : (titles[s.phase] || s.phase));
+    $('recTitle').textContent = s.recording ? t('Recording', 'Идёт запись') : (blocked ? t('Recording deferred', 'Запись отложена') : (titles[s.phase] || s.phase));
     $('recDot').className = 'dot ' + (s.recording ? 'rec' : (s.phase === 'STARTING' || s.phase === 'STOPPING' ? 'busy' : (blocked ? 'blocked' : '')));
     $('recFile').textContent = s.currentFile || '—';
 
@@ -308,19 +355,19 @@
     const elapsed = (s.recording && s.segmentStartedAt) ? Math.max(0, s.serverTime - s.segmentStartedAt) : 0;
     $('segBar').style.width = (segMs ? Math.min(100, elapsed / segMs * 100) : 0) + '%';
     $('segInfo').textContent = s.recording
-      ? 'Сегмент ' + fmtDur(elapsed) + ' из ' + fmtDur(segMs)
-      : (blocked ? 'Веб-архив доступен · записи нет' : (s.lastError || (s.phase === 'WEB_ONLY' ? 'Веб-архив доступен' : '—')));
-    $('modeChip').textContent = s.mode === 'video' ? 'Видео + звук' : 'Только звук';
+      ? t('Segment ', 'Сегмент ') + fmtDur(elapsed) + t(' of ', ' из ') + fmtDur(segMs)
+      : (blocked ? t('Web archive available · recording off', 'Веб-архив доступен · записи нет') : (s.lastError || (s.phase === 'WEB_ONLY' ? t('Web archive available', 'Веб-архив доступен') : '—')));
+    $('modeChip').textContent = s.mode === 'video' ? t('Video + audio', 'Видео + звук') : t('Audio only', 'Только звук');
     $('blockedNotice').classList.toggle('hidden', !blocked);
     if (blocked) {
-      $('blockedNotice').textContent = 'Запись не идёт: Android не даёт камеру и микрофон службе, запущенной из фона. ' +
-        'Откройте приложение на телефоне или нажмите «Продолжить запись» в его уведомлении.';
+      $('blockedNotice').textContent = t('Android restricted camera and microphone access in the background. ', 'Запись не идёт: Android не даёт камеру и микрофон службе, запущенной из фона. ') +
+        t('Open NightWatch on the recording phone or tap Resume recording in its notification.', 'Откройте приложение на телефоне или нажмите «Продолжить запись» в его уведомлении.');
     }
 
     const busy = s.phase === 'STARTING' || s.phase === 'STOPPING';
     const showStart = !s.recording && s.phase !== 'STARTING';
-    $('startBtn').classList.toggle('hidden', !showStart);
-    $('stopBtn').classList.toggle('hidden', showStart);
+    $('startBtn').classList.toggle('hidden', !showStart || !!s.schedule?.enabled);
+    $('stopBtn').classList.toggle('hidden', showStart || !!s.schedule?.enabled);
     $('startBtn').disabled = busy;
     $('stopBtn').disabled = busy;
 
@@ -333,8 +380,8 @@
     $('noiseBar').className = loud ? 'loud' : '';
     $('thrMark').style.left = (Math.min(100, Math.max(0, (s.noiseThresholdDbFs - MIN_DB) / -MIN_DB * 100))) + '%';
     const last = s.lastNoiseEvent;
-    $('thrText').textContent = 'Порог ' + fmtDb(s.noiseThresholdDbFs) + ' · источник ' + (s.audioSource || '—') +
-      (last ? ' · последний пик ' + fmtTime(last.peakAt) + ' (' + fmtDb(last.peakDb) + ')' : '') +
+    $('thrText').textContent = t('Threshold ', 'Порог ') + fmtDb(s.noiseThresholdDbFs) + t(' · source ', ' · источник ') + (s.audioSource || '—') +
+      (last ? t(' · latest peak ', ' · последний пик ') + fmtTime(last.peakAt) + ' (' + fmtDb(last.peakDb) + ')' : '') +
       (s.videoInfo ? ' · ' + s.videoInfo : '');
     if (s.recording) {
       history.push(db == null ? MIN_DB : db);
@@ -347,17 +394,17 @@
     // Телефон
     const b = s.battery;
     $('battery').textContent = (b.level >= 0 ? b.level + '%' : '—') +
-      (b.acPlugged ? ' · от сети' : b.usbPlugged ? ' · USB' : b.charging ? ' · заряжается' : ' · от батареи');
-    $('archive').textContent = fmtBytes(s.storage.archiveBytes) + ' из ' + fmtBytes(s.storage.limitBytes) + ' · ' + s.storage.recordingCount + ' шт.';
+      (b.acPlugged ? t(' · AC power', ' · от сети') : b.usbPlugged ? ' · USB' : b.charging ? t(' · charging', ' · заряжается') : t(' · on battery', ' · от батареи'));
+    $('archive').textContent = fmtBytes(s.storage.archiveBytes) + t(' of ', ' из ') + fmtBytes(s.storage.limitBytes) + ' · ' + s.storage.recordingCount + t(' files', ' шт.');
     $('free').textContent = fmtBytes(s.storage.freeBytes);
-    const ntfyStatus = s.ntfy.enabled ? 'активен' : 'выключен';
-    $('ntfy').textContent = s.ntfy.sending ? 'отправка…'
-      : s.ntfy.lastError ? 'ошибка: ' + s.ntfy.lastError
-      : s.ntfy.lastSuccessAt ? ntfyStatus + ' · последний push ' + fmtTime(s.ntfy.lastSuccessAt)
+    const ntfyStatus = s.ntfy.enabled ? t('on', 'активен') : t('off', 'выключен');
+    $('ntfy').textContent = s.ntfy.sending ? t('sending…', 'отправка…')
+      : s.ntfy.lastError ? t('error: ', 'ошибка: ') + s.ntfy.lastError
+      : s.ntfy.lastSuccessAt ? ntfyStatus + t(' · last push ', ' · последний push ') + fmtTime(s.ntfy.lastSuccessAt)
       : ntfyStatus;
     $('subtitle').textContent = s.device.model + ' · Android ' + s.device.androidVersion + (s.server.url ? ' · ' + s.server.url : '');
 
-    const problem = s.serverError ? ('Веб-сервер: ' + s.serverError) : s.lastError;
+    const problem = s.serverError ? (t('Web server: ', 'Веб-сервер: ') + s.serverError) : s.lastError;
     $('errorBox').textContent = problem || '';
     $('errorBox').classList.toggle('hidden', !problem);
 
@@ -394,7 +441,7 @@
     try {
       renderStatus(await json('api/status'));
     } catch (err) {
-      if (!err.message.includes('PIN')) toast('Нет связи с телефоном: ' + err.message);
+      if (!err.message.includes('PIN')) toast(t('Could not reach the phone: ', 'Нет связи с телефоном: ') + err.message);
     }
   }
 
@@ -413,7 +460,7 @@
 
   function metaLine(r) {
     return fmtDate(r.startedAt) + ' ' + fmtTime(r.startedAt) + ' · ' + fmtDur(r.durationMs) + ' · ' +
-      fmtBytes(r.sizeBytes) + (r.inProgress ? ' (растёт)' : '') + ' · ' + (r.kind === 'video' ? 'видео + звук' : 'звук');
+      fmtBytes(r.sizeBytes) + (r.inProgress ? t(' (growing)', ' (растёт)') : '') + ' · ' + (r.kind === 'video' ? t('video + audio', 'видео + звук') : t('audio', 'звук'));
   }
 
   function refreshProgressRow() {
@@ -432,7 +479,7 @@
     }
     lastListSignature = signature;
     if (!recordings.length) {
-      el.innerHTML = '<p class="dim empty">Записей пока нет. Запустите запись — сегменты появятся здесь автоматически.</p>';
+      el.innerHTML = t('<p class="dim empty">The archive is empty. Segments appear here when you start recording.</p>', '<p class="dim empty">Записей пока нет. Запустите запись — сегменты появятся здесь автоматически.</p>');
       $('count').textContent = '';
       return;
     }
@@ -441,17 +488,17 @@
     el.innerHTML = shown.map((r) => {
       const badge = r.noiseEventCount
         ? '<button class="badge" data-act="events" data-name="' + esc(r.name) + '" title="Показать пики шума">⚠ ' + r.noiseEventCount +
-          ' пик. · ' + fmtDb(r.maxNoiseDb) + '</button>'
-        : '<span class="badge quiet">без пиков</span>';
+          t(' peaks · ', ' пик. · ') + fmtDb(r.maxNoiseDb) + '</button>'
+        : t('<span class="badge quiet">no peaks</span>', '<span class="badge quiet">без пиков</span>');
       const actions = r.inProgress
-        ? '<span class="badge writing">записывается…</span>'
+        ? t('<span class="badge writing">recording…</span>', '<span class="badge writing">записывается…</span>')
         : '<button class="recordAction" data-act="play" data-name="' + esc(r.name) + '"><span aria-hidden="true">▶</span>' +
-          (r.kind === 'audio' ? 'Слушать' : 'Смотреть') + '</button>' +
-          '<a class="recordAction download" href="recordings/' + encodeURIComponent(r.name) + '/download">Скачать</a>';
+          (r.kind === 'audio' ? t('Listen', 'Слушать') : t('Watch', 'Смотреть')) + '</button>' +
+          '<a class="recordAction download" href="recordings/' + encodeURIComponent(r.name) + t('/download">Download</a>', '/download">Скачать</a>');
       const lock = '<button class="recordAction ghost' + (r.locked ? ' on' : '') + '" data-act="lock" data-name="' + esc(r.name) +
-        '" aria-pressed="' + r.locked + '"><span aria-hidden="true">' + (r.locked ? '★' : '☆') + '</span>Защита</button>';
+        '" aria-pressed="' + r.locked + '"><span aria-hidden="true">' + (r.locked ? '★' : '☆') + t('</span>Protect</button>', '</span>Защита</button>');
       const remove = r.inProgress ? '' :
-        '<button class="recordAction danger" data-act="delete" data-name="' + esc(r.name) + '">Удалить</button>';
+        '<button class="recordAction danger" data-act="delete" data-name="' + esc(r.name) + t('">Delete</button>', '">Удалить</button>');
       return '<div class="item" data-name="' + esc(r.name) + '">' +
         '<div><div class="name">' + esc(r.name) + '</div>' +
         '<div class="meta">' + metaLine(r) + '</div>' +
@@ -461,8 +508,8 @@
         '</div>';
     }).join('') +
       (recordings.length > shown.length
-        ? '<div class="more"><button class="ghost" data-act="more">Показать ещё ' + Math.min(LIST_PAGE, recordings.length - shown.length) +
-          ' из ' + (recordings.length - shown.length) + '</button></div>'
+        ? t('<div class="more"><button class="ghost" data-act="more">Show ', '<div class="more"><button class="ghost" data-act="more">Показать ещё ') + Math.min(LIST_PAGE, recordings.length - shown.length) +
+          t(' of ', ' из ') + (recordings.length - shown.length) + '</button></div>'
         : '');
     shown.filter((r) => expandedEvents.has(r.name)).forEach((r) => {
       showEvents(r.name).catch((err) => { if (!err.message.includes('PIN')) toast(err.message); });
@@ -474,7 +521,7 @@
       recordings = await json('api/recordings');
       renderList();
     } catch (err) {
-      if (!err.message.includes('PIN')) toast('Не удалось получить список записей: ' + err.message);
+      if (!err.message.includes('PIN')) toast(t('Could not load recordings: ', 'Не удалось получить список записей: ') + err.message);
     }
   }
 
@@ -498,15 +545,15 @@
       const rec = findRecording(name);
       const events = await json('api/recordings/' + encodeURIComponent(name) + '/events');
       panel.innerHTML = events.length && rec
-        ? '<table class="evs"><tr><th>Начало</th><th>Пик</th><th>Длительность</th><th></th></tr>' + events.map((ev) => {
+        ? t('<table class="evs"><tr><th>Start</th><th>Peak</th><th>Duration</th><th></th></tr>', '<table class="evs"><tr><th>Начало</th><th>Пик</th><th>Длительность</th><th></th></tr>') + events.map((ev) => {
           const offset = Math.max(0, ev.startedAt - rec.startedAt) / 1000;
           return '<tr><td>' + fmtTime(ev.startedAt) + '</td>' +
             '<td class="' + (status && ev.peakDb >= status.noiseThresholdDbFs ? 'loud' : '') + '">' + fmtDb(ev.peakDb) +
-            (ev.notified ? ' <span title="По этому пику был отправлен push">📣</span>' : '') + '</td>' +
-            '<td>' + (ev.durationMs / 1000).toFixed(1) + ' с</td>' +
-            '<td><button class="ghost" data-act="seek" data-name="' + esc(name) + '" data-offset="' + offset.toFixed(2) + '">▶ с ' + fmtDur(offset * 1000) + '</button></td></tr>';
+            (ev.notified ? t(' <span title="A push notification was sent for this peak">📣</span>', ' <span title="По этому пику был отправлен push">📣</span>') : '') + '</td>' +
+            '<td>' + (ev.durationMs / 1000).toFixed(1) + t(' s</td>', ' с</td>') +
+            '<td><button class="ghost" data-act="seek" data-name="' + esc(name) + '" data-offset="' + offset.toFixed(2) + '">' + t('▶ at ', '▶ с ') + fmtDur(offset * 1000) + '</button></td></tr>';
         }).join('') + '</table>'
-        : '<p class="dim" style="margin:8px 0">Пики выше порога в этом отрезке не зафиксированы.</p>';
+        : t('<p class="dim" style="margin:8px 0">No peaks above the threshold in this segment.</p>', '<p class="dim" style="margin:8px 0">Пики выше порога в этом отрезке не зафиксированы.</p>');
       panel.dataset.loaded = '1';
     }
     if (expandedEvents.has(name)) panel.classList.remove('hidden');
@@ -520,7 +567,7 @@
     video.src = 'recordings/' + encodeURIComponent(name);
     $('playerTitle').textContent = name;
     $('playerHint').textContent = fmtDate(rec.startedAt) + ' ' + fmtTime(rec.startedAt) + ' · ' + fmtDur(rec.durationMs) + ' · ' + fmtBytes(rec.sizeBytes) +
-      (rec.noiseEventCount ? ' · пиков шума: ' + rec.noiseEventCount : '');
+      (rec.noiseEventCount ? t(' · noise peaks: ', ' · пиков шума: ') + rec.noiseEventCount : '');
     $('player').classList.remove('hidden');
     if (offset) {
       const seek = () => { video.currentTime = offset; video.removeEventListener('loadedmetadata', seek); };
@@ -552,7 +599,7 @@
         await post('api/recordings/' + encodeURIComponent(name) + '/lock', { locked: !(rec && rec.locked) });
         await loadRecordings();
       } else if (act === 'delete') {
-        if (confirm('Удалить ' + name + '? Действие необратимо.')) {
+        if (confirm(t('Delete ', 'Удалить ') + name + t('? This cannot be undone.', '? Действие необратимо.'))) {
           await post('api/recordings/' + encodeURIComponent(name) + '/delete');
           await loadRecordings();
         }
@@ -565,6 +612,31 @@
   $('closePlayer').addEventListener('click', closePlayer);
   $('player').addEventListener('click', (e) => { if (e.target === $('player')) closePlayer(); });
   $('refreshBtn').addEventListener('click', () => { loadRecordings(); pollStatus(); });
+  $('schedule').addEventListener('input', () => { scheduleDirty = true; });
+  $('schedule').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const startMinute = minutesOfDay($('scheduleStart').value);
+    const endMinute = minutesOfDay($('scheduleEnd').value);
+    if (startMinute === endMinute) {
+      toast(t('Start and stop times must differ', 'Время начала и окончания должно различаться'));
+      return;
+    }
+    const enabled = $('scheduleEnabled').checked;
+    savingSchedule = true;
+    $('scheduleFields').disabled = true;
+    try {
+      const stored = await json('api/schedule', { method: 'PUT', body: JSON.stringify({enabled, startMinute, endMinute}) });
+      scheduleDirty = false;
+      renderSchedule(stored);
+      toast(t('Schedule saved', 'Расписание сохранено'));
+      await pollStatus();
+    } catch (err) {
+      if (!err.message.includes('PIN')) toast(err.message);
+    } finally {
+      savingSchedule = false;
+      $('scheduleFields').disabled = false;
+    }
+  });
   $('startBtn').addEventListener('click', async () => {
     try { await post('api/record/start'); } catch (err) { if (!err.message.includes('PIN')) toast(err.message); }
     await pollStatus();
@@ -589,7 +661,7 @@
         showLogin();
       }
     } catch (err) {
-      toast('Не удалось связаться с телефоном: ' + err.message);
+      toast(t('Could not reach the phone: ', 'Не удалось связаться с телефоном: ') + err.message);
       showLogin();
     }
   })();

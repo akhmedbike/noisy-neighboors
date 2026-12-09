@@ -1,5 +1,6 @@
 package com.nightwatch.noise.recorder
 
+import com.nightwatch.noise.util.interfaceText
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioFormat
@@ -123,7 +124,7 @@ class AudioCapture private constructor(
                 Log.w(TAG, "Every audio source returns digital silence, using ${silentFallback.sourceName}")
                 return silentFallback
             }
-            throw UnavailableException("Не удалось открыть микрофон: " + failures.joinToString("; "))
+            throw UnavailableException(interfaceText("Could not open the microphone: ", "Не удалось открыть микрофон: ") + failures.joinToString("; "))
         }
 
         private fun attempt(source: Int, name: String, rate: Int, onError: (Throwable) -> Unit): AudioCapture {
@@ -141,10 +142,10 @@ class AudioCapture private constructor(
                 throw UnavailableException("$name@$rate: ${e.message}")
             }
             try {
-                if (record.state != AudioRecord.STATE_INITIALIZED) throw UnavailableException("$name@$rate: не инициализировался")
+                if (record.state != AudioRecord.STATE_INITIALIZED) throw UnavailableException(interfaceText("$name@$rate: initialization failed", "$name@$rate: не инициализировался"))
                 record.startRecording()
                 if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                    throw UnavailableException("$name@$rate: не перешёл в состояние записи")
+                    throw UnavailableException(interfaceText("$name@$rate: could not start recording", "$name@$rate: не перешёл в состояние записи"))
                 }
                 val probe = ShortArray(1024)
                 var hasSignal = false

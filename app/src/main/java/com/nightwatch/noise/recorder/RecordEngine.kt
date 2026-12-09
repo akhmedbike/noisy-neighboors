@@ -1,5 +1,6 @@
 package com.nightwatch.noise.recorder
 
+import com.nightwatch.noise.util.interfaceText
 import android.content.Context
 import android.media.MediaFormat
 import android.util.Log
@@ -77,7 +78,7 @@ class RecordEngine(
                     kind = RecordingKind.VIDEO
                 } catch (e: Exception) {
                     Log.w(TAG, "Video unavailable, recording audio only", e)
-                    hub.lastError.value = "Камера недоступна — ведётся только звук (${e.message})"
+                    hub.lastError.value = interfaceText("Camera unavailable. Recording audio only (${e.message}).", "Камера недоступна — ведётся только звук (${e.message})")
                 }
             }
         }
@@ -91,7 +92,7 @@ class RecordEngine(
             onSegmentFinished = ::handleSegmentFinished,
             requestVideoKeyFrame = { videoEncoder?.requestKeyFrame() },
             onVideoStalled = {
-                fault(VideoStallException("Камера или энкодер не выдали ни одного кадра за ${SegmentMuxer.VIDEO_GRACE_MS / 1000} с"))
+                fault(VideoStallException(interfaceText("No camera or encoder frames for ${SegmentMuxer.VIDEO_GRACE_MS / 1000} s", "Камера или энкодер не выдали ни одного кадра за ${SegmentMuxer.VIDEO_GRACE_MS / 1000} с")))
             },
         )
         muxer = m
@@ -223,7 +224,7 @@ class RecordEngine(
         renderer.beginRendering()
         hub.videoInfo.value = "${plan.outputWidth}×${plan.outputHeight} · $VIDEO_FPS fps · ${plan.streamWidth}×${plan.streamHeight}"
         if (plan.sizeIndex > 0) {
-            hub.lastError.value = "Камера не открыла предпочтительный размер — видео пишется в ${plan.streamWidth}×${plan.streamHeight}"
+            hub.lastError.value = interfaceText("Camera is recording at ${plan.streamWidth}×${plan.streamHeight} after the preferred size failed", "Камера не открыла предпочтительный размер — видео пишется в ${plan.streamWidth}×${plan.streamHeight}")
         }
     }
 

@@ -16,6 +16,12 @@ object RecorderControl {
     fun stopRecording(context: Context) = send(context, RecordService.ACTION_STOP_RECORDING)
     fun stopService(context: Context) = send(context, RecordService.ACTION_STOP_SERVICE)
 
+    fun applySchedule(context: Context) = send(
+        context,
+        RecordService.ACTION_APPLY_SCHEDULE,
+        Intent().putExtra(RecordService.EXTRA_TRIGGER, StartTrigger.ACTIVITY.name),
+    )
+
     /** Служба, если запущена, применит новые настройки; при [restartEngine] конвейер записи перезапустится. */
     fun settingsChanged(context: Context, restartEngine: Boolean) {
         send(
