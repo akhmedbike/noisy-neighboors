@@ -116,6 +116,12 @@ data class RecordingDto(
 data class LoginRequest(val pin: String)
 
 @Serializable
+data class DeleteRequest(val names: Set<String>)
+
+@Serializable
+data class DeleteResult(val deleted: Int)
+
+@Serializable
 data class LockRequest(val locked: Boolean)
 
 @Serializable

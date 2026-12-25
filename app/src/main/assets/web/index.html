@@ -61,6 +61,9 @@
   .notice { border: 1px solid #4a1c1c; color: var(--alert); padding: 10px 12px; border-radius: 10px; margin: 0; font-size: 13px; white-space: pre-wrap; }
   #login { max-width: 360px; margin: 12vh auto 0; display: grid; gap: 12px; }
   #login p { margin: 0; color: var(--dim); }
+  #bulk { position: sticky; top: 74px; z-index: 3; flex-wrap: wrap; background: var(--card); padding: 10px 0; }
+  .pick { display: flex; gap: 9px; align-items: center; min-height: 40px; cursor: pointer; }
+  .pick input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--accent); }
   .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 20px; align-items: start;
     padding: 16px 0; border-top: 1px solid var(--line); }
   .item:first-child { border-top: 0; }
@@ -182,6 +185,10 @@
         <h2><span data-en="Recordings">Записи</span> <span id="count" class="dim"></span></h2>
         <button id="refreshBtn" class="ghost" data-en="Refresh">Обновить</button>
       </div>
+      <div class="row split hidden" id="bulk">
+        <label class="pick"><input type="checkbox" id="all"><span data-en="Select all">Выбрать всё</span></label>
+        <button id="deleteSelected" class="danger" disabled></button>
+      </div>
       <div id="list"></div>
     </section>
   </div>
@@ -218,6 +225,8 @@
   let tzOffset = 0;            // смещение часового пояса телефона, минуты
   let status = null;
   let recordings = [];
+  const selected = new Set();
+  let deleting = false;
   let pinRequired = false;
   let statusTimer;
   let listTimer;
@@ -283,6 +292,8 @@
   // ------------------------------------------------------------ экраны
 
   function showLogin() {
+    selected.clear();
+    lastListSignature = null;
     clearInterval(statusTimer);
     clearInterval(listTimer);
     $('app').classList.add('hidden');
@@ -470,6 +481,54 @@
     if (item) item.querySelector('.meta').textContent = metaLine(rec);
   }
 
+  const selectable = (r) => !r.locked && !r.inProgress && r.durationMs > 0;
+
+  function updateSelection() {
+    const eligible = new Set(recordings.filter(selectable).map(r => r.name));
+    for (const name of selected) if (!eligible.has(name)) selected.delete(name);
+    $('bulk').classList.toggle('hidden', !eligible.size);
+    $('all').checked = selected.size > 0 && selected.size === eligible.size;
+    $('all').indeterminate = selected.size > 0 && !$('all').checked;
+    $('all').disabled = deleting;
+    $('deleteSelected').disabled = deleting || !selected.size;
+    $('deleteSelected').textContent = deleting ? t('Deleting…', 'Удаление…') :
+      t('Delete', 'Удалить') + ' (' + selected.size + ')';
+  }
+
+  $('all').addEventListener('change', () => {
+    selected.clear();
+    if ($('all').checked) recordings.filter(selectable).forEach(r => selected.add(r.name));
+    renderList(true);
+  });
+
+  $('list').addEventListener('change', e => {
+    if (!e.target.matches('input[data-pick]')) return;
+    const name = e.target.dataset.pick;
+    if (e.target.checked) selected.add(name);
+    else selected.delete(name);
+    updateSelection();
+  });
+
+  $('deleteSelected').addEventListener('click', async () => {
+    const names = [...selected];
+    const size = recordings.reduce((sum, r) => sum + (selected.has(r.name) ? r.sizeBytes : 0), 0);
+    if (!names.length || !confirm(t('Permanently delete selected recordings: ', 'Безвозвратно удалить выбранные записи: ') +
+        names.length + ' (' + fmtBytes(size) + ')?' +
+        t(' Starred and active recordings are kept.', ' Записи со звездой и текущая запись сохранятся.'))) return;
+    deleting = true;
+    renderList(true);
+    try {
+      const result = await post('api/recordings/delete', { names });
+      toast(t('Deleted: ', 'Удалено: ') + result.deleted + ' / ' + names.length);
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      await Promise.all([loadRecordings(), pollStatus()]);
+      deleting = false;
+      renderList(true);
+    }
+  });
+
   function renderList(force) {
     const el = $('list');
     const signature = listSignature();
@@ -478,6 +537,7 @@
       return;
     }
     lastListSignature = signature;
+    updateSelection();
     if (!recordings.length) {
       el.innerHTML = t('<p class="dim empty">The archive is empty. Segments appear here when you start recording.</p>', '<p class="dim empty">Записей пока нет. Запустите запись — сегменты появятся здесь автоматически.</p>');
       $('count').textContent = '';
@@ -486,6 +546,11 @@
     $('count').textContent = '· ' + recordings.length;
     const shown = recordings.slice(0, visibleCount);
     el.innerHTML = shown.map((r) => {
+      const filename = '<span class="name">' + esc(r.name) + '</span>';
+      const title = selectable(r)
+        ? '<label class="pick"><input type="checkbox" data-pick="' + esc(r.name) + '"' +
+          (selected.has(r.name) ? ' checked' : '') + (deleting ? ' disabled' : '') + '>' + filename + '</label>'
+        : filename;
       const badge = r.noiseEventCount
         ? '<button class="badge" data-act="events" data-name="' + esc(r.name) + '" title="Показать пики шума">⚠ ' + r.noiseEventCount +
           t(' peaks · ', ' пик. · ') + fmtDb(r.maxNoiseDb) + '</button>'
@@ -500,7 +565,7 @@
       const remove = r.inProgress ? '' :
         '<button class="recordAction danger" data-act="delete" data-name="' + esc(r.name) + t('">Delete</button>', '">Удалить</button>');
       return '<div class="item" data-name="' + esc(r.name) + '">' +
-        '<div><div class="name">' + esc(r.name) + '</div>' +
+        '<div>' + title +
         '<div class="meta">' + metaLine(r) + '</div>' +
         badge + '</div>' +
         '<div class="itemActions">' + actions + lock + remove + '</div>' +

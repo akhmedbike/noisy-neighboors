@@ -76,6 +76,37 @@ class WebApiTest {
     // ------------------------------------------------------------ статика и JSON
 
     @Test
+    fun bulkDeleteChecksPinAndCurrentProtectionAndOnlyDeletesSelected() = withApp {
+        pin = "1234"
+        fun extra(offset: Long): File {
+            val (file, time) = storage.createSegmentFile(startedAt + offset, RecordingKind.AUDIO)
+            file.writeBytes(payload)
+            storage.onSegmentStarted(file, time, RecordingKind.AUDIO)
+            storage.onSegmentFinished(file, 1000L)
+            return file
+        }
+        val protected = extra(1000L)
+        val other = extra(2000L)
+        val second = extra(3000L)
+        val body = """{"names":["$NAME","$NAME","${protected.name}","${second.name}","../invalid"]}"""
+        storage.setLocked(protected.name, true)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/recordings/delete") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }.status)
+        val response = client.post("/api/recordings/delete") {
+            header(HttpHeaders.Authorization, basic("user", pin))
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("2", jsonObject(response.bodyAsText()).getValue("deleted").jsonPrimitive.content)
+        assertTrue(protected.exists() && other.exists())
+        assertFalse(File(dir, NAME).exists() || second.exists())
+        assertEquals(2, storage.listRecordings().size)
+    }
+
+    @Test
     fun indexServesSelfContainedHtml() = withApp {
         val response = client.get("/")
         assertEquals(HttpStatusCode.OK, response.status)

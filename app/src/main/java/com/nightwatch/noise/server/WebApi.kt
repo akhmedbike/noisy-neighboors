@@ -167,6 +167,17 @@ fun Application.installWebApi(deps: WebApiDeps) {
                 call.readStorage { deps.storage.listRecordings().map { it.toDto() } }?.let { call.respond(it) }
             }
         }
+        post("/api/recordings/delete") {
+            if (!call.requireAuth(deps)) return@post
+            val request = runCatching { call.receive<DeleteRequest>() }.getOrNull()
+            if (request == null || request.names.isEmpty()) {
+                call.respond(HttpStatusCode.BadRequest, ErrorResponse(call.webText("Select recordings", "Выберите записи")))
+                return@post
+            }
+            val deleted = call.readStorage { deps.storage.deleteSelected(request.names) } ?: return@post
+            call.respond(DeleteResult(deleted))
+        }
+
         route("/api/recordings/{name}") {
             get("/events") {
                 if (!call.requireAuth(deps)) return@get

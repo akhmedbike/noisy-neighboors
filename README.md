@@ -33,6 +33,12 @@ NightWatch превращает запасной Android-телефон в но�
 
 NightWatch использует русский интерфейс при русском языке системы, для остальных языков — английский. Веб-архив выбирает язык по настройкам браузера.
 
+### Управление архивом
+
+В **Настройках → Автоочистка по возрасту записей** выберите частоту проверки (ежедневно, раз в 3 дня или раз в неделю) и срок хранения (1, 3, 7, 14, 30, 60 или 90 дней). По умолчанию функция выключена. Возраст считается с конца записи. Android может отложить фоновую проверку.
+
+В веб-архиве отметьте нужные файлы или нажмите **Выбрать всё**. Выбор охватывает и записи за кнопкой «Показать ещё». Нажмите **Удалить** и проверьте количество и размер файлов перед подтверждением. Массовое удаление и автоочистка пропускают текущую запись и записи со звездой ★.
+
 Архив циклический. Когда он превышает заданный лимит или на накопителе остаётся меньше 512 МБ, NightWatch удаляет самые старые незащищённые сегменты. Если запись важна, скачайте её или отметьте звёздочкой в веб-архиве.
 
 ### Тишина и планы на обновление
@@ -71,6 +77,12 @@ On the recording phone, go to **Settings → Recording schedule**. Set the start
 Open **Recording schedule** in the web archive to adjust the times or turn off the schedule, then tap **Save schedule**. While enabled, the schedule controls recording. The web archive stays available between sessions if the web server is enabled. After a reboot or APK update, open NightWatch again on the recording phone to restore camera and microphone access. [Android background-start restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)
 
 NightWatch uses Russian when the system language is Russian and English for other system languages. The web archive follows the browser language.
+
+### Managing recordings
+
+In **Settings → Automatic cleanup**, choose how often to check (daily, every 3 days or weekly) and how long to keep recordings (1, 3, 7, 14, 30, 60 or 90 days from the end of each recording). Cleanup is off by default. Android may delay background checks.
+
+In the web archive, check individual files or use **Select all** to include files beyond the first page. Tap **Delete** and review the file count and size before confirming. Bulk deletion and scheduled cleanup skip active and starred recordings.
 
 The archive rotates automatically. If it grows beyond the configured limit or the device has less than 512 MB free, NightWatch deletes the oldest unprotected segments first. Download anything you want to keep or mark it with a star in the web archive.
 

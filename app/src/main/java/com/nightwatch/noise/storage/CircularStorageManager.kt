@@ -58,6 +58,7 @@ class CircularStorageManager(
      * Сверяет каталог с индексом: подбирает неизвестные файлы, удаляет битые
      * и «хвосты» записей, оборванных до записи moov-atom (процесс убит, батарея села).
      */
+    @Synchronized
     fun scan() {
         ensureDirectory()
         val known = store.listRecordings().associateBy { it.fileName }.toMutableMap()
@@ -128,9 +129,25 @@ class CircularStorageManager(
 
     fun addNoiseEvent(event: NoiseEventRecord) = store.addNoiseEvent(event)
 
+    @Synchronized
     fun setLocked(fileName: String, locked: Boolean) = store.setLocked(fileName, locked)
 
+    fun deleteSelected(names: Set<String>): Int = deleteMatching { it.fileName in names }
+
+    fun deleteExpired(days: Int, stillEnabled: () -> Boolean = { true }): Int {
+        require(days > 0)
+        val cutoff = clock() - days * 86_400_000L
+        return deleteMatching { it.startedAt < cutoff - it.durationMs && stillEnabled() }
+    }
+
+    @Synchronized
+    private fun deleteMatching(matches: (Recording) -> Boolean): Int =
+        store.listRecordings().count {
+            !it.locked && it.durationMs > 0 && matches(it) && delete(it.fileName)
+        }
+
     /** Удаляет файл и индекс. Файл, который сейчас пишется, удалить нельзя. */
+    @Synchronized
     fun delete(fileName: String): Boolean {
         val file = resolveFile(fileName) ?: return false
         if (fileName in inProgress) return false
@@ -184,6 +201,7 @@ class CircularStorageManager(
      * и на диске не останется свободными минимум [minFreeBytes] байт.
      * Защищённые файлы и файл, который пишется прямо сейчас, не трогаются никогда.
      */
+    @Synchronized
     fun enforceLimitBytes(limitBytes: Long) {
         var archive = 0L
         var free = maxOf(directory.usableSpace, 0L)

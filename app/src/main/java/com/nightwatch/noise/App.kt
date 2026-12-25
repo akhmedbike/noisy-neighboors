@@ -13,6 +13,10 @@ import com.nightwatch.noise.recorder.CameraFraming
 import com.nightwatch.noise.server.WebAuth
 import com.nightwatch.noise.service.Notifications
 import com.nightwatch.noise.storage.CircularStorageManager
+import com.nightwatch.noise.storage.CleanupJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +32,11 @@ class App : Application() {
         super.onCreate()
         graph = Graph(this)
         Notifications.createChannels(this)
+        graph.appScope.launch {
+            graph.settings.state.map { it.cleanupIntervalDays }.distinctUntilChanged().collect {
+                CleanupJob.schedule(this@App, it)
+            }
+        }
     }
 
     companion object {

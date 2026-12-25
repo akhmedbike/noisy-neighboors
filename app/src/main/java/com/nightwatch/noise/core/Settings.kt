@@ -12,6 +12,8 @@ data class Settings(
     /** Поворот видеокадра: null — автоматически по ориентации сенсора, иначе 0/90/180/270. */
     val videoRotation: Int? = null,
     val segmentMinutes: Int = 15,
+    val cleanupIntervalDays: Int = 0,
+    val retentionDays: Int = 7,
     val storageLimit: StorageLimit = StorageLimit.AUTO_80,
     val noiseThresholdDb: Int = -35,
     val serverEnabled: Boolean = true,
@@ -102,6 +104,8 @@ class AppSettings(context: Context) {
             .putString(KEY_CAMERA, next.cameraFacing.name)
             .putString(KEY_ROTATION, next.videoRotation?.toString().orEmpty())
             .putString(KEY_SEGMENT, next.segmentMinutes.toString())
+            .putInt(KEY_CLEANUP_INTERVAL, next.cleanupIntervalDays)
+            .putInt(KEY_RETENTION, next.retentionDays)
             .putString(KEY_LIMIT, next.storageLimit.name)
             .putInt(KEY_THRESHOLD, next.noiseThresholdDb)
             .putBoolean(KEY_SERVER_ENABLED, next.serverEnabled)
@@ -128,6 +132,8 @@ class AppSettings(context: Context) {
             cameraFacing = enumOf(p.getString(KEY_CAMERA, null), CameraFacing.BACK),
             videoRotation = p.getString(KEY_ROTATION, null)?.toIntOrNull()?.takeIf { it in setOf(0, 90, 180, 270) },
             segmentMinutes = p.getString(KEY_SEGMENT, "15")?.toIntOrNull()?.takeIf { it == 10 || it == 15 } ?: 15,
+            cleanupIntervalDays = p.getInt(KEY_CLEANUP_INTERVAL, 0).takeIf { it in listOf(1, 3, 7) } ?: 0,
+            retentionDays = p.getInt(KEY_RETENTION, 7).takeIf { it > 0 } ?: 7,
             storageLimit = enumOf(p.getString(KEY_LIMIT, null), StorageLimit.AUTO_80),
             noiseThresholdDb = p.getInt(KEY_THRESHOLD, -35).coerceIn(-60, -10),
             serverEnabled = p.getBoolean(KEY_SERVER_ENABLED, true),
@@ -164,6 +170,8 @@ class AppSettings(context: Context) {
         const val KEY_CAMERA = "camera_facing"
         const val KEY_ROTATION = "video_rotation"
         const val KEY_SEGMENT = "segment_minutes"
+        const val KEY_CLEANUP_INTERVAL = "cleanup_interval_days"
+        const val KEY_RETENTION = "retention_days"
         const val KEY_LIMIT = "storage_limit"
         const val KEY_THRESHOLD = "noise_threshold_db"
         const val KEY_SERVER_ENABLED = "server_enabled"

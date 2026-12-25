@@ -121,6 +121,27 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     options = StorageLimit.entries.map { it to it.title },
                     selected = settings.storageLimit,
                 ) { limit -> vm.update { it.copy(storageLimit = limit) } }
+                ChoiceRow(
+                    title = interfaceText("Automatic cleanup", "Автоочистка по возрасту записей"),
+                    options = listOf(
+                        0 to interfaceText("Off", "Выкл."),
+                        1 to interfaceText("Daily", "Ежедневно"),
+                        3 to interfaceText("Every 3 days", "Раз в 3 дня"),
+                        7 to interfaceText("Weekly", "Раз в неделю"),
+                    ),
+                    selected = settings.cleanupIntervalDays,
+                ) { days -> vm.update { it.copy(cleanupIntervalDays = days) } }
+                if (settings.cleanupIntervalDays > 0) {
+                    ChoiceRow(
+                        title = interfaceText("Delete recordings older than (days)", "Удалять записи старше (дней)"),
+                        options = listOf(1, 3, 7, 14, 30, 60, 90).map { it to it.toString() },
+                        selected = settings.retentionDays,
+                    ) { days -> vm.update { it.copy(retentionDays = days) } }
+                    SmallText(interfaceText(
+                        "Age is measured from the end of recording. Starred and active recordings are kept. Android may delay cleanup.",
+                        "Срок отсчитывается с конца записи. Записи со звездой и текущая запись сохраняются. Android может отложить проверку.",
+                    ))
+                }
                 storage?.let {
                     SmallText(
                         interfaceText("${Fmt.bytes(it.archiveBytes)} of ${Fmt.bytes(it.limitBytes)} used, ", "Занято ${Fmt.bytes(it.archiveBytes)} из ${Fmt.bytes(it.limitBytes)}, ") +

@@ -45,6 +45,26 @@ class CircularStorageManagerTest {
     private fun exists(name: String) = File(dir, name).exists()
 
     @Test
+    fun cleanupUsesEndTimeAndSkipsProtectedAndActiveRecordings() {
+        manager = CircularStorageManager(dir, store, clock = { base + 3 * 86_400_000L + 180_000L })
+        val expired = recording(0, 10, RecordingKind.AUDIO)
+        val locked = recording(1, 10)
+        val boundary = recording(2, 10)
+        val recent = recording(3, 10)
+        val (active, start) = manager.createSegmentFile(base - 60_000L, RecordingKind.VIDEO)
+        active.writeBytes(ByteArray(10))
+        manager.onSegmentStarted(active, start, RecordingKind.VIDEO)
+        manager.setLocked(locked, true)
+
+        assertEquals(0, manager.deleteExpired(3) { false })
+        assertEquals(1, manager.deleteExpired(3))
+        assertFalse(exists(expired))
+        assertTrue(exists(locked) && exists(boundary) && exists(recent) && active.exists())
+        assertEquals(0, manager.deleteSelected(setOf(active.name, locked)))
+        assertEquals(4, manager.listRecordings().size)
+    }
+
+    @Test
     fun segmentNamesFollowSpecAndAvoidCollisions() {
         val nameRegex = Regex("""^REC_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.mp4$""")
         val (first, startedAt) = manager.createSegmentFile(base, RecordingKind.VIDEO)
